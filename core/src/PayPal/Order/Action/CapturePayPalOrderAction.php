@@ -30,6 +30,7 @@ use PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProviderInterface;
 use PsCheckout\Core\PayPal\Order\Repository\PayPalOrderRepositoryInterface;
 use PsCheckout\Core\PayPal\Order\Response\PayPalProcessorResponse;
 use PsCheckout\Infrastructure\Adapter\ConfigurationInterface;
+use PsCheckout\Utility\Payload\PayPalOrderDataUtility;
 
 class CapturePayPalOrderAction implements CapturePayPalOrderActionInterface
 {
@@ -111,7 +112,12 @@ class CapturePayPalOrderAction implements CapturePayPalOrderActionInterface
         $orderId = $orderPayPal['id'] ?? $payPalOrder->getId();
 
         $cachedOrder = $this->payPalOrderCache->getValue($orderId);
-        $this->payPalOrderCache->set($orderId, array_replace_recursive($cachedOrder ?? [], $orderPayPal ?? []));
+        $this->payPalOrderCache->set($orderId, PayPalOrderDataUtility::mergeFreshOrder(
+            is_array($cachedOrder) ? $cachedOrder : [],
+            is_array($orderPayPal) ? $orderPayPal : [],
+            $payPalOrder->getFundingSource(),
+            $payPalOrder->getAuthenticationResult()
+        ));
 
         $payPalOrderResponse = $this->payPalOrderProvider->getById($orderId);
 

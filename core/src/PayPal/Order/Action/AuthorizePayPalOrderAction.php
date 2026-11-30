@@ -31,6 +31,7 @@ use PsCheckout\Core\PayPal\Order\Handler\EventHandlerInterface;
 use PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProviderInterface;
 use PsCheckout\Core\PayPal\Order\Repository\PayPalOrderAuthorizationRepositoryInterface;
 use PsCheckout\Core\PayPal\Order\Repository\PayPalOrderRepositoryInterface;
+use PsCheckout\Utility\Payload\PayPalOrderDataUtility;
 use Psr\Log\LoggerInterface;
 
 class AuthorizePayPalOrderAction implements AuthorizePayPalOrderActionInterface
@@ -111,7 +112,12 @@ class AuthorizePayPalOrderAction implements AuthorizePayPalOrderActionInterface
         $orderPayPal = json_decode($response->getBody(), true);
         $cachedOrder = $this->payPalOrderCache->getValue($orderId);
 
-        $this->payPalOrderCache->set($orderId, array_replace_recursive($cachedOrder ?? [], $orderPayPal ?? []));
+        $this->payPalOrderCache->set($orderId, PayPalOrderDataUtility::mergeFreshOrder(
+            is_array($cachedOrder) ? $cachedOrder : [],
+            is_array($orderPayPal) ? $orderPayPal : [],
+            $payPalOrder->getFundingSource(),
+            $payPalOrder->getAuthenticationResult()
+        ));
 
         $payPalOrderResponse = $this->payPalOrderProvider->getById($orderId);
 

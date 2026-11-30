@@ -28,6 +28,7 @@ use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCacheInterface;
 use PsCheckout\Core\PayPal\Order\Exception\PayPalOrderException;
 use PsCheckout\Core\PayPal\Order\Repository\PayPalOrderRepositoryInterface;
+use PsCheckout\Utility\Payload\PayPalOrderDataUtility;
 
 class PayPalOrderProvider implements PayPalOrderProviderInterface
 {
@@ -90,13 +91,13 @@ class PayPalOrderProvider implements PayPalOrderProviderInterface
 
         $payPalOrderResponse = $this->fetchOrder($id);
 
-        $orderToStoreInCache = !empty($data)
-            ? array_replace_recursive($data, array_filter($payPalOrderResponse, static function ($value) { return $value !== null; }))
-            : $payPalOrderResponse;
-
-        if (!$orderToStoreInCache) {
+        if (!$payPalOrderResponse) {
             throw new PsCheckoutException('PayPal Order not found', PsCheckoutException::PAYPAL_ORDER_NOT_FOUND);
         }
+
+        $orderToStoreInCache = !empty($data) && is_array($data)
+            ? PayPalOrderDataUtility::mergeFreshOrder($data, $payPalOrderResponse)
+            : $payPalOrderResponse;
 
         $this->payPalOrderCache->set($id, $orderToStoreInCache);
 

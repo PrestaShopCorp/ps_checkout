@@ -391,6 +391,49 @@ class AuthorizePayPalOrderActionTest extends TestCase
         $this->action->execute($payPalOrder);
     }
 
+    /**
+     * The PayPal authorize response does not carry `authentication_result`.
+     */
+    public function testItKeepsTheDecidedAuthenticationResultInCacheAfterAuthorize(): void
+    {
+        $authenticationResult = [
+            'liability_shift' => 'POSSIBLE',
+            'three_d_secure' => ['enrollment_status' => 'Y', 'authentication_status' => 'Y'],
+        ];
+        $card = ['last_digits' => '1368', 'brand' => 'VISA'];
+        $decidedOrder = PayPalOrderResponseFactory::create([
+            'id' => 'ORDER-123',
+            'status' => PayPalOrderStatus::CREATED,
+            'intent' => 'AUTHORIZE',
+            'payment_source' => ['card' => $card + ['authentication_result' => $authenticationResult]],
+        ]);
+
+        $authorizedOrderData = [
+            'id' => 'ORDER-123',
+            'status' => 'COMPLETED',
+            'payment_source' => ['card' => $card],
+            'purchase_units' => [],
+        ];
+        $this->orderHttpClient->method('authorizeOrder')->willReturn($this->createHttpResponse($authorizedOrderData));
+
+        $this->payPalOrderCache->method('getValue')->willReturn([
+            'id' => 'ORDER-123',
+            'status' => PayPalOrderStatus::CREATED,
+            'payment_source' => ['card' => $card + ['authentication_result' => ['liability_shift' => 'NO'], 'stale_field' => 'x']],
+        ]);
+
+        $this->payPalOrderCache->expects($this->once())
+            ->method('set')
+            ->with('ORDER-123', $this->callback(function (array $data) use ($card, $authenticationResult): bool {
+                return $data['status'] === 'COMPLETED'
+                    && $data['payment_source'] === ['card' => $card + ['authentication_result' => $authenticationResult]];
+            }));
+
+        $this->payPalOrderProvider->method('getById')->willReturn(PayPalOrderResponseFactory::create($authorizedOrderData));
+
+        $this->action->execute($decidedOrder);
+    }
+
     private function createPayPalOrder(string $orderId, string $status): PayPalOrderResponse
     {
         return PayPalOrderResponseFactory::create([
