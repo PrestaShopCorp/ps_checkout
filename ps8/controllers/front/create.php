@@ -76,6 +76,15 @@ class Ps_CheckoutCreateModuleFrontController extends AbstractFrontController
             $createPayPalOrderRequest = new CreatePayPalOrderRequest($requestData);
 
             if ($this->shouldCreateCart($createPayPalOrderRequest)) {
+                $currentCart = $context->getCart();
+
+                if ($currentCart && (int) $currentCart->id) {
+                    // A paid cart must be refused before the product page changes it: the order of the first payment is created from the cart as it was paid.
+                    /** @var RefusePaidCartAction $refusePaidCartAction */
+                    $refusePaidCartAction = $this->module->getService(RefusePaidCartAction::class);
+                    $refusePaidCartAction->execute((int) $currentCart->id);
+                }
+
                 try {
                     /** @var AddProductToCartAction $addProductToCartAction */
                     $addProductToCartAction = $this->module->getService(AddProductToCartAction::class);
