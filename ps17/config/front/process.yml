@@ -33,6 +33,7 @@ services:
     arguments:
       - '@PsCheckout\Core\PayPal\Order\Validator\PaidCartValidator'
       - '@PsCheckout\Core\Order\Action\CreateOrderAction'
+      - '@PsCheckout\Core\PayPal\Order\Action\UpdatePayPalOrderPurchaseUnitAction'
       - '@Psr\Log\LoggerInterface'
 
   PsCheckout\Infrastructure\Action\AddProductToCartAction:

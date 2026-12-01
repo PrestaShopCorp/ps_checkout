@@ -40,6 +40,11 @@ class RefusePaidCartAction implements RefusePaidCartActionInterface
     private $createOrderAction;
 
     /**
+     * @var UpdatePayPalOrderPurchaseUnitActionInterface
+     */
+    private $updatePayPalOrderPurchaseUnitAction;
+
+    /**
      * @var LoggerInterface
      */
     private $logger;
@@ -47,10 +52,12 @@ class RefusePaidCartAction implements RefusePaidCartActionInterface
     public function __construct(
         PaidCartValidatorInterface $paidCartValidator,
         CreateOrderActionInterface $createOrderAction,
+        UpdatePayPalOrderPurchaseUnitActionInterface $updatePayPalOrderPurchaseUnitAction,
         LoggerInterface $logger
     ) {
         $this->paidCartValidator = $paidCartValidator;
         $this->createOrderAction = $createOrderAction;
+        $this->updatePayPalOrderPurchaseUnitAction = $updatePayPalOrderPurchaseUnitAction;
         $this->logger = $logger;
     }
 
@@ -66,6 +73,16 @@ class RefusePaidCartAction implements RefusePaidCartActionInterface
 
             // The customer paid but has no order yet: create it now instead of waiting for the webhook.
             if ($paidPayPalOrder) {
+                // The capture answer never reached the module: save the capture PayPal reports, as the capture path does.
+                try {
+                    $this->updatePayPalOrderPurchaseUnitAction->execute($paidPayPalOrder);
+                } catch (Exception $saveException) {
+                    $this->logger->error(
+                        'Payments of an already paid PayPal order could not be saved',
+                        ['cart_id' => $cartId, 'paypal_order_id' => $paidPayPalOrder->getId(), 'exception' => $saveException]
+                    );
+                }
+
                 try {
                     $this->createOrderAction->execute($paidPayPalOrder);
                 } catch (Exception $creationException) {
