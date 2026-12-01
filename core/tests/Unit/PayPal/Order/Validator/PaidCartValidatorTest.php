@@ -106,9 +106,34 @@ class PaidCartValidatorTest extends TestCase
     public function provideStatusesThatCannotBePaid(): array
     {
         return [
-            'CANCELED' => ['CANCELED'],
             'VOIDED' => ['VOIDED'],
         ];
+    }
+
+    public function testRefusesWhenTheCanceledPreviousPayPalOrderIsPaidAtPayPal(): void
+    {
+        // A cancel request sets CANCELED locally without asking PayPal: the capture may have succeeded there.
+        $response = $this->createPayPalOrderResponseMock('COMPLETED');
+        $this->payPalOrderRepository->method('getOneByCartId')->willReturn($this->createPayPalOrderMock('CANCELED'));
+        $this->payPalOrderProvider->expects($this->once())->method('getById')->with('ORDER-A')->willReturn($response);
+
+        try {
+            $this->validator->validate(42);
+            $this->fail('The paid cart was not refused');
+        } catch (CartAlreadyPaidException $exception) {
+            $this->assertSame(PsCheckoutException::CART_ALREADY_PAID, $exception->getCode());
+            $this->assertSame($response, $exception->getPaidPayPalOrder());
+        }
+    }
+
+    public function testPassesWhenTheCanceledPreviousPayPalOrderIsNotPaidAtPayPal(): void
+    {
+        $this->payPalOrderRepository->method('getOneByCartId')->willReturn($this->createPayPalOrderMock('CANCELED'));
+        $this->payPalOrderProvider->expects($this->once())->method('getById')->with('ORDER-A')->willReturn($this->createPayPalOrderResponseMock('APPROVED'));
+
+        $this->logger->expects($this->never())->method('warning');
+
+        $this->validator->validate(42);
     }
 
     public function testPassesWhenPreviousPayPalOrderIsNotCompletedAtPayPal(): void

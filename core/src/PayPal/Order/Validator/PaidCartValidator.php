@@ -86,7 +86,9 @@ class PaidCartValidator implements PaidCartValidatorInterface
 
         $previousPayPalOrder = $this->payPalOrderRepository->getOneByCartId($cartId);
 
-        if (!$previousPayPalOrder || in_array($previousPayPalOrder->getStatus(), [PayPalOrderStatus::CANCELED, PayPalOrderStatus::VOIDED], true)) {
+        // CANCELED is not skipped: it is a local status that a cancel request sets without asking PayPal,
+        // so the PayPal order can still be captured there. VOIDED comes from PayPal and cannot be paid.
+        if (!$previousPayPalOrder || $previousPayPalOrder->getStatus() === PayPalOrderStatus::VOIDED) {
             return;
         }
 
