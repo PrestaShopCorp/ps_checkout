@@ -49,14 +49,17 @@ class ConfigurationInstaller implements InstallerInterface
     {
         $result = true;
 
-        foreach ($this->shop->getAll() as $shopId) {
+        foreach ($this->shop->getAll() as $shop) {
+            if (!is_array($shop) || !isset($shop['id_shop']) || !is_numeric($shop['id_shop'])) {
+                continue;
+            }
+
+            $shopId = (int) $shop['id_shop'];
+
             foreach (DefaultConfiguration::DEFAULT_CONFIGURATION_VALUES as $name => $value) {
-                if (!$this->configuration->getForSpecificShop($name, (int) $shopId)) {
-                    $result = $result && $this->configuration->setForSpecificShop(
-                        $name,
-                        $value,
-                        (int) $shopId
-                    );
+                // A value saved as 0 or empty by the merchant must not be replaced by the default one
+                if (!$this->configuration->existsForSpecificShop($name, $shopId)) {
+                    $result = $result && $this->configuration->setForSpecificShop($name, $value, $shopId);
                 }
             }
         }

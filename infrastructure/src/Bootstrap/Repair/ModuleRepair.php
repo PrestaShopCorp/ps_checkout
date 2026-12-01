@@ -87,6 +87,7 @@ class ModuleRepair implements ModuleRepairInterface
     {
         $currentShopContext = $this->shopContext->getCurrent();
         $this->shopContext->setAllShopContext();
+        $hadRegisteredHooks = $this->hasRegisteredHooks();
 
         try {
             // Every step runs even if a previous one failed, to restore as much as possible
@@ -99,6 +100,13 @@ class ModuleRepair implements ModuleRepairInterface
             $hooksRegistered = $this->runStep('hooks registration', function () use ($hooks) {
                 return (bool) $this->module->registerHook($hooks);
             });
+
+            // Hooks registered again are added last. When they were still there, the position chosen by the merchant is kept.
+            if (!$hadRegisteredHooks) {
+                $this->runStep('payment options position', function () {
+                    return $this->moveToFirstPaymentOption();
+                });
+            }
         } finally {
             $this->shopContext->setContext($currentShopContext);
         }
@@ -183,7 +191,25 @@ class ModuleRepair implements ModuleRepairInterface
     }
 
     /**
-     * Same behavior as PrestaShop ModuleTabRegister, which only runs on a successful installation.
+     * Same as install(), which puts the module first among the payment options.
+     *
+     * @return bool
+     */
+    private function moveToFirstPaymentOption(): bool
+    {
+        $hookId = (int) $this->db->getValue(
+            'SELECT `id_hook` FROM `' . _DB_PREFIX_ . 'hook` WHERE `name` = "paymentOptions"'
+        );
+
+        return $hookId > 0 && $this->module->updatePosition($hookId, false, 1);
+    }
+
+    /**
+     * PrestaShop ModuleTabRegister only runs on a successful installation, so missing tabs are created here.
+     *
+     * Only tabs without a parent are supported, which is the case of the single hidden tab of the module.
+     * A tab declared with parent_class_name, route_name, icon or translated names would need
+     * the same handling as ModuleTabRegister.
      *
      * @return bool
      */

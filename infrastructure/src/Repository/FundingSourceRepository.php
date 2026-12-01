@@ -120,6 +120,25 @@ class FundingSourceRepository implements FundingSourceRepositoryInterface
      */
     public function populateWithDefaultValues(int $shopId)
     {
+        $this->populate($shopId, true);
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function populateMissingWithDefaultValues(int $shopId)
+    {
+        $this->populate($shopId, false);
+    }
+
+    /**
+     * @param int $shopId
+     * @param bool $updateExisting
+     *
+     * @return void
+     */
+    private function populate(int $shopId, bool $updateExisting)
+    {
         $positionCounter = 0;
 
         foreach (FundingSourceConfig::FUNDING_SOURCES as $name) {
@@ -137,10 +156,10 @@ class FundingSourceRepository implements FundingSourceRepositoryInterface
                 'id_shop' => (int) $shopId,
             ];
 
-            if ($this->db->getRow($query)) {
-                \Db::getInstance()->update(self::TABLE_NAME, $data, 'name = \'' . pSQL($name) . '\' AND id_shop = ' . (int) $shopId);
-            } else {
+            if (!$this->db->getRow($query)) {
                 \Db::getInstance()->insert(self::TABLE_NAME, $data);
+            } elseif ($updateExisting) {
+                \Db::getInstance()->update(self::TABLE_NAME, $data, 'name = \'' . pSQL($name) . '\' AND id_shop = ' . (int) $shopId);
             }
         }
     }

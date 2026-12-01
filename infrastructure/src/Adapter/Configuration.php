@@ -21,6 +21,7 @@
 namespace PsCheckout\Infrastructure\Adapter;
 
 use Configuration as PrestaShopConfiguration;
+use Shop as PrestaShopShop;
 
 class Configuration implements ConfigurationInterface
 {
@@ -85,6 +86,18 @@ class Configuration implements ConfigurationInterface
         $result = PrestaShopConfiguration::get($key, $idLang, null, $shopId);
 
         return $result ?: null;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function existsForSpecificShop(string $key, int $shopId): bool
+    {
+        $shopGroupId = (int) PrestaShopShop::getGroupFromShop($shopId);
+
+        return PrestaShopConfiguration::getIdByName($key, 0, $shopId) > 0
+            || ($shopGroupId > 0 && PrestaShopConfiguration::getIdByName($key, $shopGroupId, 0) > 0)
+            || PrestaShopConfiguration::getIdByName($key, 0, 0) > 0;
     }
 
     /**

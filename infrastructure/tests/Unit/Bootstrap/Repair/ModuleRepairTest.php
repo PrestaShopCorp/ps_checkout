@@ -31,6 +31,8 @@ class ModuleRepairTest extends TestCase
 {
     private const HOOKS = ['paymentOptions', 'displayHeader'];
 
+    private const PAYMENT_OPTIONS_HOOK_ID = 7;
+
     /** @var \Module|MockObject */
     private $module;
 
@@ -141,12 +143,49 @@ class ModuleRepairTest extends TestCase
         $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
     }
 
+    public function testRepairMovesTheModuleFirstAmongPaymentOptionsWhenHooksWereMissing(): void
+    {
+        $this->mockDatabaseState(true, 0);
+
+        $this->installer->method('init')->willReturn(true);
+        $this->module->method('registerHook')->willReturn(true);
+        $this->module->expects($this->once())->method('updatePosition')->with(self::PAYMENT_OPTIONS_HOOK_ID, false, 1)->willReturn(true);
+
+        $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
+    }
+
+    public function testRepairKeepsThePaymentOptionsPositionWhenHooksWereStillRegistered(): void
+    {
+        $this->mockDatabaseState(true, 25);
+
+        $this->installer->method('init')->willReturn(true);
+        $this->module->method('registerHook')->willReturn(true);
+        $this->module->expects($this->never())->method('updatePosition');
+
+        $this->moduleRepair->repair(self::HOOKS);
+    }
+
+    public function testRepairSucceedsWhenThePaymentOptionsPositionCannotBeUpdated(): void
+    {
+        $this->mockDatabaseState(true, 0);
+
+        $this->installer->method('init')->willReturn(true);
+        $this->module->method('registerHook')->willReturn(true);
+        $this->module->method('updatePosition')->willReturn(false);
+
+        $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
+    }
+
     private function mockDatabaseState(bool $tabExists, int $registeredHooks): void
     {
         $this->db->method('getValue')->willReturnCallback(
             function (string $query) use ($tabExists, $registeredHooks) {
                 if (strpos($query, 'hook_module') !== false) {
                     return (string) $registeredHooks;
+                }
+
+                if (strpos($query, 'paymentOptions') !== false) {
+                    return (string) self::PAYMENT_OPTIONS_HOOK_ID;
                 }
 
                 return $tabExists ? '99' : false;

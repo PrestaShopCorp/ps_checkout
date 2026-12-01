@@ -10,10 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
-- Repair an incomplete module installation from the configuration page
+- **XO-3198** — Repair an incomplete module installation from the configuration page
   - A failed module reset or installation can leave the module installed without its admin tab and hooks, so the configuration page no longer works
   - The configuration page now detects a missing admin tab or a module without any registered hook, and shows a warning with a **Repair** button
-  - Repair registers the missing admin tabs, runs the installer again (tables, default configuration, order states, funding sources) and registers the module hooks. Existing settings are kept
+  - Repair registers the missing admin tabs, creates what is missing (tables, default configuration, order states, funding sources) and registers the module hooks
+  - Existing settings are kept: configuration values saved as disabled, and the status and order of payment methods
+  - Default configuration is now created for every shop of a multistore, not only the first one
   - Each repair step is logged in the module logs
   - Translations added for the warning in: English, French, German, Spanish, Italian, Dutch, Polish, Portuguese
 - **XO-3014** — Handle 422 MDU registration error on order creation
