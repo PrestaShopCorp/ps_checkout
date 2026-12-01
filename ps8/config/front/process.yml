@@ -34,6 +34,7 @@ services:
       - '@PsCheckout\Core\PayPal\Order\Validator\PaidCartValidator'
       - '@PsCheckout\Core\Order\Action\CreateOrderAction'
       - '@PsCheckout\Core\PayPal\Order\Action\UpdatePayPalOrderPurchaseUnitAction'
+      - '@PsCheckout\Core\PayPal\Order\Action\DispatchCaptureResultAction'
       - '@Psr\Log\LoggerInterface'
 
   PsCheckout\Infrastructure\Action\AddProductToCartAction:
@@ -73,11 +74,16 @@ services:
       - '@PsCheckout\Infrastructure\Repository\PayPalOrderRepository'
       - '@PsCheckout\Api\Http\OrderHttpClient'
       - '@PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache'
+      - '@PsCheckout\Core\PayPal\Order\Action\DispatchCaptureResultAction'
+      - '@PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProvider'
+
+  PsCheckout\Core\PayPal\Order\Action\DispatchCaptureResultAction:
+    class: PsCheckout\Core\PayPal\Order\Action\DispatchCaptureResultAction
+    arguments:
       - '@PsCheckout\Core\PayPal\Order\Handler\OrderCompletedEventHandler'
       - '@PsCheckout\Core\PayPal\Order\Handler\PaymentPendingEventHandler'
       - '@PsCheckout\Core\PayPal\Order\Handler\PaymentCompletedEventHandler'
       - '@PsCheckout\Core\PayPal\Order\Handler\PaymentDeniedEventHandler'
-      - '@PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProvider'
 
   PsCheckout\Core\PaymentToken\Action\SavePaymentTokenAction:
     class: PsCheckout\Core\PaymentToken\Action\SavePaymentTokenAction

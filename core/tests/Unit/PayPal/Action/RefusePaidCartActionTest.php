@@ -24,6 +24,7 @@ use PHPUnit\Framework\TestCase;
 use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\Order\Action\CreateOrderActionInterface;
+use PsCheckout\Core\PayPal\Order\Action\DispatchCaptureResultActionInterface;
 use PsCheckout\Core\PayPal\Order\Action\RefusePaidCartAction;
 use PsCheckout\Core\PayPal\Order\Action\UpdatePayPalOrderPurchaseUnitActionInterface;
 use PsCheckout\Core\PayPal\Order\Exception\CartAlreadyPaidException;
@@ -41,6 +42,9 @@ class RefusePaidCartActionTest extends TestCase
     /** @var UpdatePayPalOrderPurchaseUnitActionInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $updatePayPalOrderPurchaseUnitAction;
 
+    /** @var DispatchCaptureResultActionInterface|\PHPUnit\Framework\MockObject\MockObject */
+    private $dispatchCaptureResultAction;
+
     /** @var LoggerInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $logger;
 
@@ -52,9 +56,16 @@ class RefusePaidCartActionTest extends TestCase
         $this->paidCartValidator = $this->createMock(PaidCartValidatorInterface::class);
         $this->createOrderAction = $this->createMock(CreateOrderActionInterface::class);
         $this->updatePayPalOrderPurchaseUnitAction = $this->createMock(UpdatePayPalOrderPurchaseUnitActionInterface::class);
+        $this->dispatchCaptureResultAction = $this->createMock(DispatchCaptureResultActionInterface::class);
         $this->logger = $this->createMock(LoggerInterface::class);
 
-        $this->action = new RefusePaidCartAction($this->paidCartValidator, $this->createOrderAction, $this->updatePayPalOrderPurchaseUnitAction, $this->logger);
+        $this->action = new RefusePaidCartAction(
+            $this->paidCartValidator,
+            $this->createOrderAction,
+            $this->updatePayPalOrderPurchaseUnitAction,
+            $this->dispatchCaptureResultAction,
+            $this->logger
+        );
     }
 
     public function testDoesNothingWhenTheCartIsNotPaid(): void
@@ -62,12 +73,49 @@ class RefusePaidCartActionTest extends TestCase
         $this->paidCartValidator->expects($this->once())->method('validate')->with(42);
         $this->createOrderAction->expects($this->never())->method('execute');
         $this->updatePayPalOrderPurchaseUnitAction->expects($this->never())->method('execute');
+        $this->dispatchCaptureResultAction->expects($this->never())->method('execute');
 
         $this->action->execute(42);
     }
 
-    public function testSavesThePaymentsOfThePaidPayPalOrderBeforeTheOrderIsCreated(): void
+    public function testAppliesTheCaptureAsTheCapturePathDoes(): void
     {
+        // A captured PayPal order: the shared dispatch updates the local PayPal order and creates the order.
+        $paidPayPalOrder = $this->createMock(PayPalOrderResponse::class);
+        $paidPayPalOrder->method('getCapture')->willReturn(['id' => 'CAPTURE-A', 'status' => 'COMPLETED']);
+        $refusal = new CartAlreadyPaidException('Previous PayPal order of the cart is already paid', $paidPayPalOrder);
+        $this->paidCartValidator->method('validate')->willThrowException($refusal);
+        $calls = [];
+        $this->updatePayPalOrderPurchaseUnitAction->expects($this->once())->method('execute')->with($paidPayPalOrder)
+            ->willReturnCallback(function () use (&$calls): void { $calls[] = 'payments'; });
+        $this->dispatchCaptureResultAction->expects($this->once())->method('execute')->with($paidPayPalOrder)
+            ->willReturnCallback(function () use (&$calls): void { $calls[] = 'dispatch'; });
+        // The dispatch creates the order itself (PaymentCompletedEventHandler).
+        $this->createOrderAction->expects($this->never())->method('execute');
+
+        $this->assertSame($refusal, $this->executeAndCatch());
+        $this->assertSame(['payments', 'dispatch'], $calls);
+    }
+
+    public function testStillRefusesAndLogsWhenTheCaptureCannotBeApplied(): void
+    {
+        $paidPayPalOrder = $this->createMock(PayPalOrderResponse::class);
+        $paidPayPalOrder->method('getId')->willReturn('ORDER-A');
+        $paidPayPalOrder->method('getCapture')->willReturn(['id' => 'CAPTURE-A', 'status' => 'COMPLETED']);
+        $refusal = new CartAlreadyPaidException('Previous PayPal order of the cart is already paid', $paidPayPalOrder);
+        $this->paidCartValidator->method('validate')->willThrowException($refusal);
+        $this->dispatchCaptureResultAction->method('execute')->willThrowException(
+            new PsCheckoutException('Order cannot be saved', PsCheckoutException::PRESTASHOP_VALIDATE_ORDER)
+        );
+
+        $this->logger->expects($this->once())->method('error');
+
+        $this->assertSame($refusal, $this->executeAndCatch());
+    }
+
+    public function testSavesThePaymentsOfAnAuthorizedPayPalOrderBeforeTheOrderIsCreated(): void
+    {
+        // No capture (paid by an authorization): nothing to dispatch on the payment side, the order is created here.
         $paidPayPalOrder = $this->createMock(PayPalOrderResponse::class);
         $this->paidCartValidator->method('validate')->willThrowException(
             new CartAlreadyPaidException('Previous PayPal order of the cart is already paid', $paidPayPalOrder)

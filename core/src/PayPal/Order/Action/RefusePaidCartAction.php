@@ -45,6 +45,11 @@ class RefusePaidCartAction implements RefusePaidCartActionInterface
     private $updatePayPalOrderPurchaseUnitAction;
 
     /**
+     * @var DispatchCaptureResultActionInterface
+     */
+    private $dispatchCaptureResultAction;
+
+    /**
      * @var LoggerInterface
      */
     private $logger;
@@ -53,11 +58,13 @@ class RefusePaidCartAction implements RefusePaidCartActionInterface
         PaidCartValidatorInterface $paidCartValidator,
         CreateOrderActionInterface $createOrderAction,
         UpdatePayPalOrderPurchaseUnitActionInterface $updatePayPalOrderPurchaseUnitAction,
+        DispatchCaptureResultActionInterface $dispatchCaptureResultAction,
         LoggerInterface $logger
     ) {
         $this->paidCartValidator = $paidCartValidator;
         $this->createOrderAction = $createOrderAction;
         $this->updatePayPalOrderPurchaseUnitAction = $updatePayPalOrderPurchaseUnitAction;
+        $this->dispatchCaptureResultAction = $dispatchCaptureResultAction;
         $this->logger = $logger;
     }
 
@@ -71,9 +78,11 @@ class RefusePaidCartAction implements RefusePaidCartActionInterface
         } catch (CartAlreadyPaidException $exception) {
             $paidPayPalOrder = $exception->getPaidPayPalOrder();
 
-            // The customer paid but has no order yet: create it now instead of waiting for the webhook.
+            // The customer paid but the capture answer never reached the module: apply it now, as the
+            // capture path does, instead of waiting for the webhook.
             if ($paidPayPalOrder) {
-                // The capture answer never reached the module: save the capture PayPal reports, as the capture path does.
+                // Saved here too: OrderCompletedEventHandler leaves a locally CANCELED PayPal order
+                // untouched (no transition from CANCELED), and its payments would not be saved.
                 try {
                     $this->updatePayPalOrderPurchaseUnitAction->execute($paidPayPalOrder);
                 } catch (Exception $saveException) {
@@ -84,12 +93,17 @@ class RefusePaidCartAction implements RefusePaidCartActionInterface
                 }
 
                 try {
-                    $this->createOrderAction->execute($paidPayPalOrder);
-                } catch (Exception $creationException) {
-                    if ($creationException->getCode() !== PsCheckoutException::PRESTASHOP_ORDER_ALREADY_EXISTS) {
+                    $this->dispatchCaptureResultAction->execute($paidPayPalOrder);
+
+                    // Paid by an authorization: no capture to dispatch, the order is still created.
+                    if (!$paidPayPalOrder->getCapture()) {
+                        $this->createOrderAction->execute($paidPayPalOrder);
+                    }
+                } catch (Exception $syncException) {
+                    if ($syncException->getCode() !== PsCheckoutException::PRESTASHOP_ORDER_ALREADY_EXISTS) {
                         $this->logger->error(
                             'Order could not be created for an already paid PayPal order',
-                            ['cart_id' => $cartId, 'paypal_order_id' => $paidPayPalOrder->getId(), 'exception' => $creationException]
+                            ['cart_id' => $cartId, 'paypal_order_id' => $paidPayPalOrder->getId(), 'exception' => $syncException]
                         );
                     }
                 }

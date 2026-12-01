@@ -44,7 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **XO-3156** — Do not charge a customer twice for one cart
   - A `CHECKOUT.ORDER.APPROVED` webhook no longer captures a PayPal order when the cart already has a PrestaShop order. A warning is logged with the PayPal order ID and the cart ID
   - No new PayPal order is created for a cart that already has a PrestaShop order, or whose previous PayPal order is paid at PayPal (for example after a capture that timed out on the module side). A previous order with a declined or failed capture does not block a new payment
-  - In that last case the capture PayPal reports is saved and the PrestaShop order is created right away, and the customer sees: *"Your payment for this cart was already received. Please check your order confirmation email before paying again."*
+  - In that last case the capture PayPal reports is applied as after a normal capture (local PayPal order, capture, PrestaShop order), and the customer sees: *"Your payment for this cart was already received. Please check your order confirmation email before paying again."*
   - Express checkout from the product page: a paid cart is refused before the product is added, so the cart keeps what was paid
   - A previous PayPal order cancelled on the shop side is still read from PayPal before a new one is created: a cancel request does not prove that PayPal did not capture it
   - New `PsCheckoutException::CART_ALREADY_PAID` exception code (`84`)
