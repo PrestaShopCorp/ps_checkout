@@ -19,6 +19,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Translations added for the admin alert in: English, French, German, Spanish, Italian, Dutch, Polish, Portuguese
   - New `PsCheckoutException::SHOP_NOT_REGISTERED_IN_MDU` exception code (`82`)
 
+### Changed
+
+- Update the CB (Cartes Bancaires) logo to the current brand artwork
+  - `views/img/cb.svg` now uses the official CB logo (SMALL version) of the GIE Cartes Bancaires instead of the former green and blue logo
+  - The 40×24 canvas is unchanged: the gradient fills the canvas and the white letters are centered, without the outer white margin of the source artwork
+  - The ® mark of the source artwork is omitted because it is not legible at this size, as in the former icon
+
 ### Fixed
 
 - **XO-3131** — Validate the vault ID ownership before creating the PayPal order
