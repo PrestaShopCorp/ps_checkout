@@ -14,7 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - A failed module reset or installation can leave the module installed without its admin tab and hooks, so the configuration page no longer works
   - The configuration page now detects a missing admin tab or a module without any registered hook, and shows a warning with a **Repair** button
   - Repair registers the missing admin tabs, creates what is missing (tables, default configuration, order states, funding sources) and registers the module hooks
-  - Existing settings are kept: configuration values saved as disabled, and the status and order of payment methods
+  - Existing settings are kept: configuration values saved as disabled, the status and order of payment methods, and order state mappings
+  - As on installation, countries and currencies not supported by PayPal are removed from the module restrictions
+  - Repair only runs when the installation is incomplete, and each repair step runs even if a previous one failed
   - Default configuration is now created for every shop of a multistore, not only the first one
   - Each repair step is logged in the module logs
   - Translations added for the warning in: English, French, German, Spanish, Italian, Dutch, Polish, Portuguese

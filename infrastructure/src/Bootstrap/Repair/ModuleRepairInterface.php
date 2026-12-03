@@ -31,8 +31,13 @@ interface ModuleRepairInterface
     public function isRepairNeeded(): bool;
 
     /**
-     * Registers missing admin tabs, runs the installer again (it never overrides existing data)
-     * and registers the given hooks.
+     * Registers missing admin tabs, runs the installers again and registers the given hooks.
+     *
+     * Merchant settings are kept: stored configuration values, funding sources status and order,
+     * and order state mappings. As on installation, countries and currencies not supported by PayPal
+     * are removed from the module restrictions.
+     *
+     * It must only be called when isRepairNeeded() is true.
      *
      * @param string[] $hooks Hooks the module must be registered on
      *

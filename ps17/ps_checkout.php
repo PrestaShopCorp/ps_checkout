@@ -185,7 +185,8 @@ class Ps_Checkout extends PaymentModule
         $moduleRepair = $this->getService(ModuleRepair::class);
         $repairFailed = false;
 
-        if (Tools::isSubmit('submitPsCheckoutRepair')) {
+        // Repair never runs on a complete installation, even with a forged link or a form sent twice
+        if (Tools::isSubmit('submitPsCheckoutRepair') && $moduleRepair->isRepairNeeded()) {
             if ($moduleRepair->repair(self::HOOK_LIST)) {
                 Tools::redirectAdmin($this->context->link->getAdminLink('AdminModules', true, [], ['configure' => $this->name]));
             }

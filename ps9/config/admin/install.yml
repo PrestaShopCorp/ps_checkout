@@ -54,21 +54,26 @@ services:
       - '@PsCheckout\Infrastructure\Repository\ShopRepository'
       - '@PsCheckout\Infrastructure\Repository\FundingSourceRepository'
 
-  # Same steps as the installer, but funding sources already configured by the merchant are kept
-  ps_checkout.repair.installer:
-    class: PsCheckout\Infrastructure\Bootstrap\Install\Installer
+  # Same as OrderStateInstaller, but order state mappings already stored are kept
+  ps_checkout.repair.order_state_installer:
+    class: PsCheckout\Infrastructure\Bootstrap\Install\OrderStateInstaller
     arguments:
-      - '@PsCheckout\Infrastructure\Bootstrap\Install\ConfigurationInstaller'
-      - '@PsCheckout\Infrastructure\Bootstrap\Install\DatabaseTableInstaller'
-      - '@PsCheckout\Infrastructure\Bootstrap\Repair\MissingFundingSourceInstaller'
-      - '@PsCheckout\Infrastructure\Bootstrap\Install\OrderStateInstaller'
-      - '@PsCheckout\Infrastructure\Bootstrap\Install\CompatibilityRulesInstaller'
+      - '@PsCheckout\Infrastructure\Adapter\Configuration'
+      - '@PsCheckout\Infrastructure\Adapter\Language'
+      - '@=service("ps_checkout.module").name'
+      - true
 
   PsCheckout\Infrastructure\Bootstrap\Repair\ModuleRepair:
     class: PsCheckout\Infrastructure\Bootstrap\Repair\ModuleRepair
     arguments:
       - '@ps_checkout.module'
       - '@ps_checkout.db'
-      - '@ps_checkout.repair.installer'
+      # Each installer runs on its own. Tables come first, the other installers need them.
+      -
+        'database tables': '@PsCheckout\Infrastructure\Bootstrap\Install\DatabaseTableInstaller'
+        'default configuration': '@PsCheckout\Infrastructure\Bootstrap\Install\ConfigurationInstaller'
+        'funding sources': '@PsCheckout\Infrastructure\Bootstrap\Repair\MissingFundingSourceInstaller'
+        'order states': '@ps_checkout.repair.order_state_installer'
+        'compatibility rules': '@PsCheckout\Infrastructure\Bootstrap\Install\CompatibilityRulesInstaller'
       - '@PsCheckout\Infrastructure\Adapter\ShopContext'
       - '@Psr\Log\LoggerInterface'

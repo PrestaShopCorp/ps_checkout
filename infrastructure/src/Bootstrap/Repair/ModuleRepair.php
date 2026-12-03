@@ -44,9 +44,9 @@ class ModuleRepair implements ModuleRepairInterface
     private $db;
 
     /**
-     * @var InstallerInterface
+     * @var array<string, InstallerInterface> Installers to run, indexed by the step name used in logs
      */
-    private $installer;
+    private $installers;
 
     /**
      * @var ShopContextInterface
@@ -58,16 +58,23 @@ class ModuleRepair implements ModuleRepairInterface
      */
     private $logger;
 
+    /**
+     * @param \Module $module
+     * @param \Db $db
+     * @param array<string, InstallerInterface> $installers
+     * @param ShopContextInterface $shopContext
+     * @param LoggerInterface $logger
+     */
     public function __construct(
         \Module $module,
         \Db $db,
-        InstallerInterface $installer,
+        array $installers,
         ShopContextInterface $shopContext,
         LoggerInterface $logger
     ) {
         $this->module = $module;
         $this->db = $db;
-        $this->installer = $installer;
+        $this->installers = $installers;
         $this->shopContext = $shopContext;
         $this->logger = $logger;
     }
@@ -94,18 +101,14 @@ class ModuleRepair implements ModuleRepairInterface
             $tabsRegistered = $this->runStep('admin tabs registration', function () {
                 return $this->registerMissingTabs();
             });
-            $installerExecuted = $this->runStep('installer execution', function () {
-                return $this->installer->init();
-            });
+            $installerExecuted = $this->runInstallers();
             $hooksRegistered = $this->runStep('hooks registration', function () use ($hooks) {
                 return (bool) $this->module->registerHook($hooks);
             });
 
             // Hooks registered again are added last. When they were still there, the position chosen by the merchant is kept.
             if (!$hadRegisteredHooks) {
-                $this->runStep('payment options position', function () {
-                    return $this->moveToFirstPaymentOption();
-                });
+                $this->moveToFirstPaymentOption();
             }
         } finally {
             $this->shopContext->setContext($currentShopContext);
@@ -119,6 +122,24 @@ class ModuleRepair implements ModuleRepairInterface
             'installerExecuted' => $installerExecuted,
             'hooksRegistered' => $hooksRegistered,
         ]);
+
+        return $result;
+    }
+
+    /**
+     * Each installer runs on its own, so a failing one does not prevent the next ones from running.
+     *
+     * @return bool
+     */
+    private function runInstallers(): bool
+    {
+        $result = true;
+
+        foreach ($this->installers as $name => $installer) {
+            $result = $this->runStep('installer execution: ' . $name, function () use ($installer) {
+                return $installer->init();
+            }) && $result;
+        }
 
         return $result;
     }
@@ -193,15 +214,30 @@ class ModuleRepair implements ModuleRepairInterface
     /**
      * Same as install(), which puts the module first among the payment options.
      *
-     * @return bool
+     * This is not a repair failure: PrestaShop returns false when the module is the only one
+     * on the hook, so there is nothing to move.
+     *
+     * @return void
      */
-    private function moveToFirstPaymentOption(): bool
+    private function moveToFirstPaymentOption()
     {
-        $hookId = (int) $this->db->getValue(
-            'SELECT `id_hook` FROM `' . _DB_PREFIX_ . 'hook` WHERE `name` = "paymentOptions"'
-        );
+        try {
+            $hookId = (int) $this->db->getValue(
+                'SELECT `id_hook` FROM `' . _DB_PREFIX_ . 'hook` WHERE `name` = "paymentOptions"'
+            );
 
-        return $hookId > 0 && $this->module->updatePosition($hookId, false, 1);
+            if ($hookId > 0 && $this->module->updatePosition($hookId, false, 1)) {
+                return;
+            }
+
+            $this->logger->info('Module repair: payment options position not changed');
+        } catch (\Throwable $exception) {
+            $this->logger->warning('Module repair: payment options position not changed', [
+                'exception' => get_class($exception),
+                'exceptionCode' => $exception->getCode(),
+                'exceptionMessage' => $exception->getMessage(),
+            ]);
+        }
     }
 
     /**

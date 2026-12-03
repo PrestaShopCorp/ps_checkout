@@ -42,6 +42,9 @@ class ModuleRepairTest extends TestCase
     /** @var InstallerInterface|MockObject */
     private $installer;
 
+    /** @var InstallerInterface|MockObject */
+    private $nextInstaller;
+
     /** @var ShopContextInterface|MockObject */
     private $shopContext;
 
@@ -63,6 +66,8 @@ class ModuleRepairTest extends TestCase
         $this->db = $this->createMock(\Db::class);
         $this->db->method('escape')->willReturnArgument(0);
         $this->installer = $this->createMock(InstallerInterface::class);
+        $this->nextInstaller = $this->createMock(InstallerInterface::class);
+        $this->nextInstaller->method('init')->willReturn(true);
         $this->shopContext = $this->createMock(ShopContextInterface::class);
         $this->shopContext->method('getCurrent')->willReturn(['context' => 1, 'shop_id' => 1, 'group_shop_id' => 1]);
         $this->logger = $this->createMock(LoggerInterface::class);
@@ -70,7 +75,7 @@ class ModuleRepairTest extends TestCase
         $this->moduleRepair = new ModuleRepair(
             $this->module,
             $this->db,
-            $this->installer,
+            ['database tables' => $this->installer, 'default configuration' => $this->nextInstaller],
             $this->shopContext,
             $this->logger
         );
@@ -117,6 +122,29 @@ class ModuleRepairTest extends TestCase
         $this->installer->method('init')->willReturn(false);
         $this->module->expects($this->once())->method('registerHook')->with(self::HOOKS)->willReturn(true);
         $this->logger->expects($this->atLeastOnce())->method('error');
+
+        $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
+    }
+
+    public function testRepairRunsTheNextInstallersWhenOneFails(): void
+    {
+        $this->mockDatabaseState(true, 0);
+
+        $this->installer->method('init')->willReturn(false);
+        $this->nextInstaller->expects($this->once())->method('init');
+        $this->module->method('registerHook')->willReturn(true);
+        $this->logger->expects($this->once())->method('error')->with('Module repair failed: installer execution: database tables');
+
+        $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
+    }
+
+    public function testRepairRunsTheNextInstallersWhenOneThrows(): void
+    {
+        $this->mockDatabaseState(true, 0);
+
+        $this->installer->method('init')->willThrowException(new \RuntimeException('Table creation failed'));
+        $this->nextInstaller->expects($this->once())->method('init');
+        $this->module->method('registerHook')->willReturn(true);
 
         $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
     }
@@ -172,6 +200,21 @@ class ModuleRepairTest extends TestCase
         $this->installer->method('init')->willReturn(true);
         $this->module->method('registerHook')->willReturn(true);
         $this->module->method('updatePosition')->willReturn(false);
+        $this->logger->expects($this->never())->method('error');
+        $this->logger->expects($this->never())->method('warning');
+
+        $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
+    }
+
+    public function testRepairSucceedsWhenThePaymentOptionsPositionUpdateThrows(): void
+    {
+        $this->mockDatabaseState(true, 0);
+
+        $this->installer->method('init')->willReturn(true);
+        $this->module->method('registerHook')->willReturn(true);
+        $this->module->method('updatePosition')->willThrowException(new \RuntimeException('Position update failed'));
+        $this->logger->expects($this->never())->method('error');
+        $this->logger->expects($this->once())->method('warning');
 
         $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
     }
