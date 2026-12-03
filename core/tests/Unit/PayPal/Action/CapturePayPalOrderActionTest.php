@@ -25,6 +25,7 @@ use PsCheckout\Api\Http\OrderHttpClientInterface;
 use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\PayPal\Order\Action\CapturePayPalOrderAction;
+use PsCheckout\Core\PayPal\Order\Action\DispatchCaptureResultAction;
 use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache;
 use PsCheckout\Core\PayPal\Order\Configuration\PayPalCaptureStatus;
 use PsCheckout\Core\PayPal\Order\Handler\EventHandlerInterface;
@@ -78,10 +79,12 @@ class CapturePayPalOrderActionTest extends TestCase
             $this->payPalOrderRepository,
             $this->orderHttpClient,
             $this->payPalOrderCache,
-            $this->orderCompletedEventHandler,
-            $this->paymentPendingEventHandler,
-            $this->paymentCompletedEventHandler,
-            $this->paymentDeniedEventHandler,
+            new DispatchCaptureResultAction(
+                $this->orderCompletedEventHandler,
+                $this->paymentPendingEventHandler,
+                $this->paymentCompletedEventHandler,
+                $this->paymentDeniedEventHandler
+            ),
             $this->payPalOrderProvider
         );
     }

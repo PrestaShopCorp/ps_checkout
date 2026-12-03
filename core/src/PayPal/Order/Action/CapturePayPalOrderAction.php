@@ -25,7 +25,6 @@ use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCacheInterface;
 use PsCheckout\Core\PayPal\Order\Configuration\PayPalCaptureStatus;
-use PsCheckout\Core\PayPal\Order\Handler\EventHandlerInterface;
 use PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProviderInterface;
 use PsCheckout\Core\PayPal\Order\Repository\PayPalOrderRepositoryInterface;
 use PsCheckout\Core\PayPal\Order\Response\PayPalProcessorResponse;
@@ -54,24 +53,9 @@ class CapturePayPalOrderAction implements CapturePayPalOrderActionInterface
     private $payPalOrderCache;
 
     /**
-     * @var EventHandlerInterface
+     * @var DispatchCaptureResultActionInterface
      */
-    private $orderCompletedEventHandler;
-
-    /**
-     * @var EventHandlerInterface
-     */
-    private $paymentPendingEventHandler;
-
-    /**
-     * @var EventHandlerInterface
-     */
-    private $paymentCompletedEventHandler;
-
-    /**
-     * @var EventHandlerInterface
-     */
-    private $paymentDeniedEventHandler;
+    private $dispatchCaptureResultAction;
 
     /**
      * @var PayPalOrderProviderInterface
@@ -83,20 +67,14 @@ class CapturePayPalOrderAction implements CapturePayPalOrderActionInterface
         PayPalOrderRepositoryInterface $payPalOrderRepository,
         OrderHttpClientInterface $orderHttpClient,
         PayPalOrderCacheInterface $payPalOrderCache,
-        EventHandlerInterface $orderCompletedEventHandler,
-        EventHandlerInterface $paymentPendingEventHandler,
-        EventHandlerInterface $paymentCompletedEventHandler,
-        EventHandlerInterface $paymentDeniedEventHandler,
+        DispatchCaptureResultActionInterface $dispatchCaptureResultAction,
         PayPalOrderProviderInterface $payPalOrderProvider
     ) {
         $this->configuration = $configuration;
         $this->payPalOrderRepository = $payPalOrderRepository;
         $this->orderHttpClient = $orderHttpClient;
         $this->payPalOrderCache = $payPalOrderCache;
-        $this->orderCompletedEventHandler = $orderCompletedEventHandler;
-        $this->paymentPendingEventHandler = $paymentPendingEventHandler;
-        $this->paymentCompletedEventHandler = $paymentCompletedEventHandler;
-        $this->paymentDeniedEventHandler = $paymentDeniedEventHandler;
+        $this->dispatchCaptureResultAction = $dispatchCaptureResultAction;
         $this->payPalOrderProvider = $payPalOrderProvider;
     }
 
@@ -127,21 +105,7 @@ class CapturePayPalOrderAction implements CapturePayPalOrderActionInterface
             }
         }
 
-        if ($payPalOrderResponse->getStatus() === PayPalCaptureStatus::COMPLETED) {
-            $this->orderCompletedEventHandler->handle($payPalOrderResponse);
-        }
-
-        if ($payPalOrderResponse->getCapture()['status'] === PayPalCaptureStatus::PENDING) {
-            $this->paymentPendingEventHandler->handle($payPalOrderResponse);
-        }
-
-        if ($payPalOrderResponse->getCapture()['status'] === PayPalCaptureStatus::COMPLETED) {
-            $this->paymentCompletedEventHandler->handle($payPalOrderResponse);
-        }
-
-        if ($payPalOrderResponse->getCapture()['status'] === PayPalCaptureStatus::DECLINED || $payPalOrderResponse->getCapture()['status'] === PayPalCaptureStatus::FAILED) {
-            $this->paymentDeniedEventHandler->handle($payPalOrderResponse);
-        }
+        $this->dispatchCaptureResultAction->execute($payPalOrderResponse);
 
         if (
             PayPalCaptureStatus::DECLINED === $payPalOrderResponse->getCapture()['status']

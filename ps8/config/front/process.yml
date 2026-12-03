@@ -26,6 +26,16 @@ services:
       - '@PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache'
       - '@PsCheckout\Core\PaymentToken\Action\DeletePaymentTokenAction'
       - '@PsCheckout\Infrastructure\Repository\PaymentTokenRepository'
+      - '@PsCheckout\Core\PayPal\Order\Action\RefusePaidCartAction'
+
+  PsCheckout\Core\PayPal\Order\Action\RefusePaidCartAction:
+    class: PsCheckout\Core\PayPal\Order\Action\RefusePaidCartAction
+    arguments:
+      - '@PsCheckout\Core\PayPal\Order\Validator\PaidCartValidator'
+      - '@PsCheckout\Core\Order\Action\CreateOrderAction'
+      - '@PsCheckout\Core\PayPal\Order\Action\UpdatePayPalOrderPurchaseUnitAction'
+      - '@PsCheckout\Core\PayPal\Order\Action\DispatchCaptureResultAction'
+      - '@Psr\Log\LoggerInterface'
 
   PsCheckout\Infrastructure\Action\AddProductToCartAction:
     class: PsCheckout\Infrastructure\Action\AddProductToCartAction
@@ -64,11 +74,16 @@ services:
       - '@PsCheckout\Infrastructure\Repository\PayPalOrderRepository'
       - '@PsCheckout\Api\Http\OrderHttpClient'
       - '@PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache'
+      - '@PsCheckout\Core\PayPal\Order\Action\DispatchCaptureResultAction'
+      - '@PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProvider'
+
+  PsCheckout\Core\PayPal\Order\Action\DispatchCaptureResultAction:
+    class: PsCheckout\Core\PayPal\Order\Action\DispatchCaptureResultAction
+    arguments:
       - '@PsCheckout\Core\PayPal\Order\Handler\OrderCompletedEventHandler'
       - '@PsCheckout\Core\PayPal\Order\Handler\PaymentPendingEventHandler'
       - '@PsCheckout\Core\PayPal\Order\Handler\PaymentCompletedEventHandler'
       - '@PsCheckout\Core\PayPal\Order\Handler\PaymentDeniedEventHandler'
-      - '@PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProvider'
 
   PsCheckout\Core\PaymentToken\Action\SavePaymentTokenAction:
     class: PsCheckout\Core\PaymentToken\Action\SavePaymentTokenAction
@@ -200,6 +215,7 @@ services:
       - '@PsCheckout\Core\PayPal\Order\Action\CapturePayPalOrderAction'
       - '@PsCheckout\Core\PayPal\Order\Action\UpdatePayPalOrderPurchaseUnitAction'
       - '@Psr\Log\LoggerInterface'
+      - '@PsCheckout\Infrastructure\Repository\OrderRepository'
 
   PsCheckout\Core\PayPal\Order\Handler\OrderCompletedEventHandler:
     class: PsCheckout\Core\PayPal\Order\Handler\OrderCompletedEventHandler
