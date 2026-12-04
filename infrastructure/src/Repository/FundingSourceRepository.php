@@ -149,12 +149,12 @@ class FundingSourceRepository implements FundingSourceRepositoryInterface
             $query = new \DbQuery();
             $query->select('*')
                 ->from(self::TABLE_NAME)
-                ->where('name = \'' . pSQL($name) . '\'')
+                ->where('name = \'' . $this->db->escape($name) . '\'')
                 ->where('id_shop = ' . $shopId);
 
             // Prepare the data to insert or update
             $data = [
-                'name' => pSQL($name),
+                'name' => $this->db->escape($name),
                 'active' => (int) !in_array($name, ['google_pay', 'apple_pay', 'venmo', 'pay_upon_invoice']),
                 'position' => ++$positionCounter,
                 'id_shop' => (int) $shopId,
@@ -165,9 +165,9 @@ class FundingSourceRepository implements FundingSourceRepositoryInterface
                     $data['position'] = ++$lastPosition;
                 }
 
-                \Db::getInstance()->insert(self::TABLE_NAME, $data);
+                $this->db->insert(self::TABLE_NAME, $data);
             } elseif ($updateExisting) {
-                \Db::getInstance()->update(self::TABLE_NAME, $data, 'name = \'' . pSQL($name) . '\' AND id_shop = ' . (int) $shopId);
+                $this->db->update(self::TABLE_NAME, $data, 'name = \'' . $this->db->escape($name) . '\' AND id_shop = ' . (int) $shopId);
             }
         }
     }

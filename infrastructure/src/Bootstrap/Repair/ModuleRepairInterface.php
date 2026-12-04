@@ -32,11 +32,12 @@ interface ModuleRepairInterface
 
     /**
      * Runs the installers again, then registers missing admin tabs and the given hooks.
+     * Hooks are only registered in the shops where the module has none, so a shop that still has hooks is not changed.
      * Every installer runs. Tabs and hooks are only registered when all installers succeeded,
      * so a failed repair is still detected by isRepairNeeded() and can be run again.
      *
      * Merchant settings are kept: stored configuration values, funding sources status and order,
-     * and order state mappings. As on installation, countries and currencies not supported by PayPal
+     * and order state mappings to an existing order state. As on installation, countries and currencies not supported by PayPal
      * are removed from the module restrictions.
      *
      * It must only be called when isRepairNeeded() is true.

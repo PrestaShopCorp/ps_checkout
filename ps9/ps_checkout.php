@@ -194,6 +194,8 @@ class Ps_Checkout extends PaymentModule
         if ($repairFailed || $moduleRepair->isRepairNeeded()) {
             $this->context->smarty->assign([
                 'repairFailed' => $repairFailed,
+                // False when a repair failed on a step that Repair cannot run again, so no button is shown
+                'repairNeeded' => $moduleRepair->isRepairNeeded(),
                 'repairErrors' => $moduleRepair->getErrors(),
             ]);
 

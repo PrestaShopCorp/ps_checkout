@@ -50,7 +50,7 @@ class OrderStateInstaller implements InstallerInterface
      * @param ConfigurationInterface $configuration
      * @param LanguageInterface $language
      * @param string $moduleName
-     * @param bool $keepExistingMappings When true, an order state mapping already stored is not replaced
+     * @param bool $keepExistingMappings When true, a stored mapping to an order state that still exists is not replaced
      */
     public function __construct(ConfigurationInterface $configuration, LanguageInterface $language, $moduleName, bool $keepExistingMappings = false)
     {
@@ -171,11 +171,29 @@ class OrderStateInstaller implements InstallerInterface
      */
     private function mapToPrestaShopOrderState(string $orderStateKey, string $prestaShopOrderStateKey)
     {
-        if ($this->keepExistingMappings && $this->configuration->getInteger($orderStateKey) > 0) {
+        if ($this->keepExistingMappings && $this->isExistingOrderState($this->configuration->getInteger($orderStateKey))) {
             return;
         }
 
         $this->configuration->set($orderStateKey, $this->configuration->get($prestaShopOrderStateKey));
+    }
+
+    /**
+     * A mapping to an order state that was deleted is not worth keeping.
+     *
+     * @param int $orderStateId
+     *
+     * @return bool
+     */
+    private function isExistingOrderState(int $orderStateId): bool
+    {
+        if ($orderStateId <= 0) {
+            return false;
+        }
+
+        $orderState = new \OrderState($orderStateId);
+
+        return $orderState->id && !$orderState->deleted;
     }
 
     /**

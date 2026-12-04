@@ -113,7 +113,7 @@ class ModuleRepairTest extends TestCase
         $this->shopContext->expects($this->once())->method('setAllShopContext');
         $this->installer->expects($this->once())->method('init')->willReturn(true);
         $this->nextInstaller->expects($this->once())->method('init');
-        $this->module->expects($this->once())->method('registerHook')->with(self::HOOKS)->willReturn(true);
+        $this->module->expects($this->once())->method('registerHook')->with(self::HOOKS, [1, 2])->willReturn(true);
 
         $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
         $this->assertSame([], $this->moduleRepair->getErrors());
@@ -215,15 +215,32 @@ class ModuleRepairTest extends TestCase
         );
     }
 
-    public function testRepairKeepsThePaymentOptionsPositionWhenHooksWereStillRegistered(): void
+    public function testRepairKeepsHooksAndPositionWhenEveryShopStillHasHooks(): void
     {
         $this->mockDatabaseState(true, 25);
 
         $this->installer->method('init')->willReturn(true);
-        $this->module->method('registerHook')->willReturn(true);
+        // Hooks removed on purpose by the merchant must not come back
+        $this->module->expects($this->never())->method('registerHook');
         $this->module->expects($this->never())->method('updatePosition');
 
         $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
+    }
+
+    public function testRepairOnlyRegistersHooksInTheShopsWithoutAnyHook(): void
+    {
+        $this->mockDatabaseState(true, 25, self::MODULE_ID, [2]);
+
+        $this->installer->method('init')->willReturn(true);
+        $contexts = [];
+        $this->shopContext->method('setContext')->willReturnCallback(function (array $context) use (&$contexts) {
+            $contexts[] = $context;
+        });
+        $this->module->expects($this->once())->method('registerHook')->with(self::HOOKS, [2])->willReturn(true);
+        $this->module->expects($this->once())->method('updatePosition')->with(self::PAYMENT_OPTIONS_HOOK_ID, false, 1);
+
+        $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
+        $this->assertSame([['context' => \Shop::CONTEXT_SHOP, 'shop_id' => 2], self::SHOP_CONTEXT], $contexts);
     }
 
     public function testRepairSucceedsWhenTheModuleIsAloneOnPaymentOptions(): void
@@ -250,9 +267,15 @@ class ModuleRepairTest extends TestCase
         $this->assertSame(['payment options position'], $this->moduleRepair->getErrors());
     }
 
-    private function mockDatabaseState(bool $tabExists, int $registeredHooks, int $firstPaymentModuleId = self::MODULE_ID): void
+    /**
+     * @param int[]|null $shopsWithoutHooks Defaults to both shops when no hook is registered, to none otherwise
+     */
+    private function mockDatabaseState(bool $tabExists, int $registeredHooks, int $firstPaymentModuleId = self::MODULE_ID, ?array $shopsWithoutHooks = null): void
     {
-        $this->db->method('executeS')->willReturn([['id_shop' => '1'], ['id_shop' => '2']]);
+        $shopsWithoutHooks = $shopsWithoutHooks ?? ($registeredHooks ? [] : [1, 2]);
+        $this->db->method('executeS')->willReturn(array_map(function (int $shopId) {
+            return ['id_shop' => (string) $shopId];
+        }, $shopsWithoutHooks));
         $this->db->method('getValue')->willReturnCallback(
             function (string $query) use ($tabExists, $registeredHooks, $firstPaymentModuleId) {
                 if (strpos($query, 'COUNT(*)') !== false) {

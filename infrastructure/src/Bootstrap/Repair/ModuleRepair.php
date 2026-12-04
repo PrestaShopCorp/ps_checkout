@@ -99,7 +99,8 @@ class ModuleRepair implements ModuleRepairInterface
     {
         $currentShopContext = $this->shopContext->getCurrent();
         $this->shopContext->setAllShopContext();
-        $hadRegisteredHooks = $this->hasRegisteredHooks();
+        // Read before any step: only these shops get the hooks and the first payment options position
+        $shopsWithoutHooks = $this->getShopsWithoutHooks();
         $this->errors = [];
 
         try {
@@ -110,13 +111,14 @@ class ModuleRepair implements ModuleRepairInterface
             $tabsRegistered = $installerExecuted && $this->runStep('admin tabs registration', function () {
                 return $this->registerMissingTabs();
             });
-            $hooksRegistered = $installerExecuted && $this->runStep('hooks registration', function () use ($hooks) {
-                return (bool) $this->module->registerHook($hooks);
-            });
+            // A shop that still has hooks is left as it is: hooks removed on purpose by the merchant do not come back
+            $hooksRegistered = $installerExecuted && (!$shopsWithoutHooks || $this->runStep('hooks registration', function () use ($hooks, $shopsWithoutHooks) {
+                return (bool) $this->module->registerHook($hooks, $shopsWithoutHooks);
+            }));
 
-            // Hooks registered again are added last. When they were still there, the position chosen by the merchant is kept.
-            $positionUpdated = !$hooksRegistered || $hadRegisteredHooks || $this->runStep('payment options position', function () {
-                return $this->moveToFirstPaymentOption();
+            // Hooks registered again are added last. In the other shops, the position chosen by the merchant is kept.
+            $positionUpdated = !$hooksRegistered || !$shopsWithoutHooks || $this->runStep('payment options position', function () use ($shopsWithoutHooks) {
+                return $this->moveToFirstPaymentOption($shopsWithoutHooks);
             });
         } finally {
             $this->shopContext->setContext($currentShopContext);
@@ -231,34 +233,49 @@ class ModuleRepair implements ModuleRepairInterface
     }
 
     /**
+     * @return int[] Shops where the module is not registered on any hook
+     */
+    private function getShopsWithoutHooks(): array
+    {
+        $shops = $this->db->executeS(
+            'SELECT s.`id_shop` FROM `' . _DB_PREFIX_ . 'shop` s WHERE s.`deleted` = 0 AND NOT EXISTS ('
+            . 'SELECT 1 FROM `' . _DB_PREFIX_ . 'hook_module` hm WHERE hm.`id_shop` = s.`id_shop` AND hm.`id_module` = ' . (int) $this->module->id
+            . ')'
+        );
+        $shopIds = [];
+
+        foreach (is_array($shops) ? $shops : [] as $shop) {
+            if (is_array($shop) && isset($shop['id_shop']) && is_numeric($shop['id_shop'])) {
+                $shopIds[] = (int) $shop['id_shop'];
+            }
+        }
+
+        return $shopIds;
+    }
+
+    /**
      * Same as install(), which puts the module first among the payment options.
      *
      * Module::updatePosition() stops at the first shop it cannot update and returns false when the module
      * is alone on the hook. So each shop is updated in its own context and the result is read from the database.
      *
+     * @param int[] $shopIds
+     *
      * @return bool
      */
-    private function moveToFirstPaymentOption(): bool
+    private function moveToFirstPaymentOption(array $shopIds): bool
     {
         $hookId = (int) $this->db->getValue(
             'SELECT `id_hook` FROM `' . _DB_PREFIX_ . 'hook` WHERE `name` = "paymentOptions"'
         );
-        $shops = $this->db->executeS(
-            'SELECT `id_shop` FROM `' . _DB_PREFIX_ . 'hook_module` WHERE `id_hook` = ' . $hookId . ' AND `id_module` = ' . (int) $this->module->id
-        );
 
-        if (!$hookId || !is_array($shops) || !$shops) {
+        if (!$hookId) {
             return false;
         }
 
         $result = true;
 
-        foreach ($shops as $shop) {
-            if (!is_array($shop) || !isset($shop['id_shop']) || !is_numeric($shop['id_shop'])) {
-                continue;
-            }
-
-            $shopId = (int) $shop['id_shop'];
+        foreach ($shopIds as $shopId) {
             $this->shopContext->setContext(['context' => \Shop::CONTEXT_SHOP, 'shop_id' => $shopId]);
             $this->module->updatePosition($hookId, false, 1);
 

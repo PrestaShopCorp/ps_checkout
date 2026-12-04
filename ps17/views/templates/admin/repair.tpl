@@ -20,10 +20,12 @@
   <div class="alert alert-{if !empty($repairFailed)}danger{else}warning{/if}" role="alert">
     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;">
       <div style="flex: 1 1 300px;">
-        <p>
-          <strong>{l s='The module installation is incomplete.' mod='ps_checkout'}</strong>
-          {l s='Some components required by PrestaShop Checkout are missing, usually after a failed module reset or installation. Click Repair to restore them. Your existing settings and orders are kept.' mod='ps_checkout'}
-        </p>
+        {if !empty($repairNeeded)}
+          <p>
+            <strong>{l s='The module installation is incomplete.' mod='ps_checkout'}</strong>
+            {l s='Some components required by PrestaShop Checkout are missing, usually after a failed module reset or installation. Click Repair to restore them. Your existing settings and orders are kept.' mod='ps_checkout'}
+          </p>
+        {/if}
         {if !empty($repairFailed)}
           <p>{l s='The repair could not be completed. Check the module logs for details, then try again or contact support.' mod='ps_checkout'}</p>
           {if !empty($repairErrors)}
@@ -35,11 +37,13 @@
           {/if}
         {/if}
       </div>
-      <form method="post" style="margin: 0; flex-shrink: 0;">
-        <button type="submit" name="submitPsCheckoutRepair" value="1" class="btn btn-primary">
-          {l s='Repair' mod='ps_checkout'}
-        </button>
-      </form>
+      {if !empty($repairNeeded)}
+        <form method="post" style="margin: 0; flex-shrink: 0;">
+          <button type="submit" name="submitPsCheckoutRepair" value="1" class="btn btn-primary">
+            {l s='Repair' mod='ps_checkout'}
+          </button>
+        </form>
+      {/if}
     </div>
   </div>
 </div>
