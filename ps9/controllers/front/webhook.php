@@ -52,7 +52,7 @@ class Ps_CheckoutWebhookModuleFrontController extends AbstractFrontController
         }
 
         /** @var LoggerInterface $logger */
-        $logger = $this->module->getService(LoggerInterface::class);
+        $logger = $this->module->getService('ps_checkout.logger');
 
         try {
             /** @var WebhookHandlerInterface $webhookHandler */

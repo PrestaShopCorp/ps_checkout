@@ -98,7 +98,7 @@ class Ps_CheckoutVaultModuleFrontController extends AbstractFrontController
             ]);
         } catch (Exception $exception) {
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->error(
                 sprintf(
                     'VaultController exception %s : %s',

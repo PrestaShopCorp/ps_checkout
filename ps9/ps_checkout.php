@@ -185,7 +185,7 @@ class Ps_Checkout extends PaymentModule
             $contextPsAccounts = $psAccountsPresenter->present();
         } catch (Exception $exception) {
             $contextPsAccounts = [];
-            $this->getService(LoggerInterface::class)->error(
+            $this->getService('ps_checkout.logger')->error(
                 'Failed to get PsAccounts context',
                 [
                     'exception' => get_class($exception),
@@ -224,7 +224,7 @@ class Ps_Checkout extends PaymentModule
                 $requiredDependencies = $mboInstaller->handleDependencies();
                 $hasRequiredDependencies = $mboInstaller->areDependenciesMet();
             } catch (Exception $exception) {
-                $this->getService(LoggerInterface::class)->error(
+                $this->getService('ps_checkout.logger')->error(
                     'Failed to get required dependencies',
                     [
                         'exception' => get_class($exception),
@@ -1269,7 +1269,7 @@ class Ps_Checkout extends PaymentModule
                 $processExternalShipmentAction->execute($order, $shipment);
             } catch (\Exception $exception) {
                 /** @var LoggerInterface $logger */
-                $logger = $this->getService(LoggerInterface::class);
+                $logger = $this->getService('ps_checkout.logger');
                 $logger->error('Failed to process external shipment data', [
                     'order_id' => $order->id ?? 'unknown',
                     'exception' => $exception->getMessage()
@@ -1336,7 +1336,7 @@ class Ps_Checkout extends PaymentModule
             $addTrackingAction->execute($order, $carrier);
         } catch (\Exception $exception) {
             /** @var LoggerInterface $logger */
-            $logger = $this->getService(LoggerInterface::class);
+            $logger = $this->getService('ps_checkout.logger');
             $logger->error('Failed to process tracking number update', [
                 'order_id' => $order->id ?? 'unknown',
                 'carrier_id' => $carrier->id ?? 'unknown',

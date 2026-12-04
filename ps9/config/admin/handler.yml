@@ -6,4 +6,4 @@ services:
     class: PsCheckout\Core\PayPal\Refund\Exception\Handler\RefundExceptionHandler
     arguments:
       - '@PsCheckout\Module\Presentation\Translator'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'

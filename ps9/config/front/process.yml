@@ -78,7 +78,7 @@ services:
       - '@PsCheckout\Infrastructure\Repository\PaymentTokenRepository'
       - '@PsCheckout\Infrastructure\Adapter\Context'
       - '@PsCheckout\Infrastructure\Adapter\Configuration'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   PsCheckout\Core\Order\Action\CreateOrderPaymentAction:
     class: PsCheckout\Core\Order\Action\CreateOrderPaymentAction
@@ -131,7 +131,7 @@ services:
       - '@PsCheckout\Infrastructure\Adapter\Country'
       - '@PsCheckout\Infrastructure\Repository\CountryRepository'
       - '@PsCheckout\Infrastructure\Repository\PsCheckoutAddressRepository'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   PsCheckout\Infrastructure\Action\SaveExpressCheckoutFlagsAction:
     class: PsCheckout\Infrastructure\Action\SaveExpressCheckoutFlagsAction
@@ -155,7 +155,7 @@ services:
       - '@PsCheckout\Infrastructure\Action\SaveExpressCheckoutFlagsAction'
       - '@PsCheckout\Core\Customer\Action\ExpressCheckoutAction'
       - '@PsCheckout\Infrastructure\Adapter\Context'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   PsCheckout\Core\PayPal\Order\Processor\UpdateExternalPayPalOrderProcessor:
     class: PsCheckout\Core\PayPal\Order\Processor\UpdateExternalPayPalOrderProcessor
@@ -199,7 +199,7 @@ services:
       - '@PsCheckout\Core\Order\Validator\OrderAuthorizationValidator'
       - '@PsCheckout\Core\PayPal\Order\Action\CapturePayPalOrderAction'
       - '@PsCheckout\Core\PayPal\Order\Action\UpdatePayPalOrderPurchaseUnitAction'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   PsCheckout\Core\PayPal\Order\Handler\OrderCompletedEventHandler:
     class: PsCheckout\Core\PayPal\Order\Handler\OrderCompletedEventHandler
@@ -290,7 +290,7 @@ services:
   PsCheckout\Core\WebhookDispatcher\Processor\DispatchWebhookProcessor:
     class: PsCheckout\Core\WebhookDispatcher\Processor\DispatchWebhookProcessor
     arguments:
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
       - '@PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProvider'
       - '@PsCheckout\Core\PayPal\Order\Handler\PayPalEventDispatcher'
       - '@PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache'
@@ -311,4 +311,4 @@ services:
       - '@PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProvider'
       - '@PsCheckout\Infrastructure\Repository\PayPalOrderAuthorizationRepository'
       - '@PsCheckout\Infrastructure\Repository\PayPalOrderRepository'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
