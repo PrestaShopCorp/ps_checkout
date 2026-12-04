@@ -10,6 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **XO-3198** — Repair an incomplete module installation from the configuration page
+  - A failed module reset or installation can leave the module installed without its admin tab and hooks, so the configuration page no longer works
+  - The configuration page now detects a missing admin tab or a module without any registered hook, and shows a warning with a **Repair** button
+  - Repair creates what is missing (tables, default configuration, order states, funding sources), then registers the missing admin tabs and the module hooks
+  - Existing settings are kept: configuration values saved as disabled, the status and order of payment methods, and order state mappings to an order state that still exists
+  - Hooks are only registered in the shops where the module has none, so hooks removed on purpose are not added again
+  - As on installation, countries and currencies not supported by PayPal are removed from the module restrictions
+  - Repair only runs when the installation is incomplete
+  - When a step fails, the warning lists the failed steps. The Repair button stays available as long as the installation is incomplete
+  - In the shops where the hooks were missing, the module is put first among the payment options
+  - Default configuration is now created for every shop of a multistore, not only the first one
+  - Each repair step is logged in the module logs
+  - Translations added for the warning in: English, French, German, Spanish, Italian, Dutch, Polish, Portuguese
 - **XO-3014** — Handle 422 MDU registration error on order creation
   - Detect `SHOP_NOT_REGISTERED_IN_MDU` error code returned by `order-api` with HTTP 422
   - Display a polite, generic message to the buyer: *"This payment method is temporarily unavailable, please choose another one."*

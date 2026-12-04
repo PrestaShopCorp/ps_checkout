@@ -41,8 +41,20 @@ class OrderStateInstaller implements InstallerInterface
      */
     private $moduleName;
 
-    public function __construct(ConfigurationInterface $configuration, LanguageInterface $language, $moduleName)
+    /**
+     * @var bool
+     */
+    private $keepExistingMappings;
+
+    /**
+     * @param ConfigurationInterface $configuration
+     * @param LanguageInterface $language
+     * @param string $moduleName
+     * @param bool $keepExistingMappings When true, a stored mapping to an order state that still exists is not replaced
+     */
+    public function __construct(ConfigurationInterface $configuration, LanguageInterface $language, $moduleName, bool $keepExistingMappings = false)
     {
+        $this->keepExistingMappings = $keepExistingMappings;
         $this->configuration = $configuration;
         $this->languages = $language;
         $this->moduleName = $moduleName;
@@ -53,10 +65,10 @@ class OrderStateInstaller implements InstallerInterface
      */
     public function init(): bool
     {
-        $this->configuration->set(OrderStateConfiguration::PS_CHECKOUT_STATE_COMPLETED, $this->configuration->get(OrderStateConfiguration::PS_OS_PAYMENT));
-        $this->configuration->set(OrderStateConfiguration::PS_CHECKOUT_STATE_CANCELED, $this->configuration->get(OrderStateConfiguration::PS_OS_CANCELED));
-        $this->configuration->set(OrderStateConfiguration::PS_CHECKOUT_STATE_ERROR, $this->configuration->get(OrderStateConfiguration::PS_OS_ERROR));
-        $this->configuration->set(OrderStateConfiguration::PS_CHECKOUT_STATE_REFUNDED, $this->configuration->get(OrderStateConfiguration::PS_OS_REFUND));
+        $this->mapToPrestaShopOrderState(OrderStateConfiguration::PS_CHECKOUT_STATE_COMPLETED, OrderStateConfiguration::PS_OS_PAYMENT);
+        $this->mapToPrestaShopOrderState(OrderStateConfiguration::PS_CHECKOUT_STATE_CANCELED, OrderStateConfiguration::PS_OS_CANCELED);
+        $this->mapToPrestaShopOrderState(OrderStateConfiguration::PS_CHECKOUT_STATE_ERROR, OrderStateConfiguration::PS_OS_ERROR);
+        $this->mapToPrestaShopOrderState(OrderStateConfiguration::PS_CHECKOUT_STATE_REFUNDED, OrderStateConfiguration::PS_OS_REFUND);
 
         if (!$this->checkAlreadyInstalled(OrderStateConfiguration::PS_CHECKOUT_STATE_PENDING)) {
             $pendingStateId = $this->createOrderState(
@@ -149,6 +161,39 @@ class OrderStateInstaller implements InstallerInterface
         }
 
         return true;
+    }
+
+    /**
+     * @param string $orderStateKey
+     * @param string $prestaShopOrderStateKey
+     *
+     * @return void
+     */
+    private function mapToPrestaShopOrderState(string $orderStateKey, string $prestaShopOrderStateKey)
+    {
+        if ($this->keepExistingMappings && $this->isExistingOrderState($this->configuration->getInteger($orderStateKey))) {
+            return;
+        }
+
+        $this->configuration->set($orderStateKey, $this->configuration->get($prestaShopOrderStateKey));
+    }
+
+    /**
+     * A mapping to an order state that was deleted is not worth keeping.
+     *
+     * @param int $orderStateId
+     *
+     * @return bool
+     */
+    private function isExistingOrderState(int $orderStateId): bool
+    {
+        if ($orderStateId <= 0) {
+            return false;
+        }
+
+        $orderState = new \OrderState($orderStateId);
+
+        return $orderState->id && !$orderState->deleted;
     }
 
     /**

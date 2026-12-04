@@ -35,8 +35,19 @@ class FundingSourceInstaller implements InstallerInterface
      */
     private $fundingSourceRepository;
 
-    public function __construct(ShopRepositoryInterface $shop, FundingSourceRepositoryInterface $fundingSourceRepository)
+    /**
+     * @var bool
+     */
+    private $keepExisting;
+
+    /**
+     * @param ShopRepositoryInterface $shop
+     * @param FundingSourceRepositoryInterface $fundingSourceRepository
+     * @param bool $keepExisting When true, funding sources already stored keep their status and position
+     */
+    public function __construct(ShopRepositoryInterface $shop, FundingSourceRepositoryInterface $fundingSourceRepository, bool $keepExisting = false)
     {
+        $this->keepExisting = $keepExisting;
         $this->shop = $shop;
         $this->fundingSourceRepository = $fundingSourceRepository;
     }
@@ -44,7 +55,13 @@ class FundingSourceInstaller implements InstallerInterface
     public function init(): bool
     {
         foreach ($this->shop->getAll() as $shop) {
-            $this->fundingSourceRepository->populateWithDefaultValues((int) $shop['id_shop']);
+            $shopId = (int) $shop['id_shop'];
+
+            if ($this->keepExisting) {
+                $this->fundingSourceRepository->populateMissingWithDefaultValues($shopId);
+            } else {
+                $this->fundingSourceRepository->populateWithDefaultValues($shopId);
+            }
         }
 
         return true;

@@ -120,27 +120,54 @@ class FundingSourceRepository implements FundingSourceRepositoryInterface
      */
     public function populateWithDefaultValues(int $shopId)
     {
+        $this->populate($shopId, true);
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function populateMissingWithDefaultValues(int $shopId)
+    {
+        $this->populate($shopId, false);
+    }
+
+    /**
+     * @param int $shopId
+     * @param bool $updateExisting
+     *
+     * @return void
+     */
+    private function populate(int $shopId, bool $updateExisting)
+    {
         $positionCounter = 0;
+        // A missing funding source is added last, so it never takes a position chosen by the merchant
+        $lastPosition = $updateExisting ? 0 : (int) $this->db->getValue(
+            'SELECT MAX(`position`) FROM `' . _DB_PREFIX_ . self::TABLE_NAME . '` WHERE `id_shop` = ' . (int) $shopId
+        );
 
         foreach (FundingSourceConfig::FUNDING_SOURCES as $name) {
             $query = new \DbQuery();
             $query->select('*')
                 ->from(self::TABLE_NAME)
-                ->where('name = \'' . pSQL($name) . '\'')
+                ->where('name = \'' . $this->db->escape($name) . '\'')
                 ->where('id_shop = ' . $shopId);
 
             // Prepare the data to insert or update
             $data = [
-                'name' => pSQL($name),
+                'name' => $this->db->escape($name),
                 'active' => (int) !in_array($name, ['google_pay', 'apple_pay', 'venmo', 'pay_upon_invoice']),
                 'position' => ++$positionCounter,
                 'id_shop' => (int) $shopId,
             ];
 
-            if ($this->db->getRow($query)) {
-                \Db::getInstance()->update(self::TABLE_NAME, $data, 'name = \'' . pSQL($name) . '\' AND id_shop = ' . (int) $shopId);
-            } else {
-                \Db::getInstance()->insert(self::TABLE_NAME, $data);
+            if (!$this->db->getRow($query)) {
+                if (!$updateExisting) {
+                    $data['position'] = ++$lastPosition;
+                }
+
+                $this->db->insert(self::TABLE_NAME, $data);
+            } elseif ($updateExisting) {
+                $this->db->update(self::TABLE_NAME, $data, 'name = \'' . $this->db->escape($name) . '\' AND id_shop = ' . (int) $shopId);
             }
         }
     }

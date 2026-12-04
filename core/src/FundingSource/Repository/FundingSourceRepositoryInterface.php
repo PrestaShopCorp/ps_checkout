@@ -69,4 +69,13 @@ interface FundingSourceRepositoryInterface
      * @return void
      */
     public function populateWithDefaultValues(int $shopId);
+
+    /**
+     * Add the funding sources missing from the table with default values, existing ones are left untouched
+     *
+     * @param int $shopId
+     *
+     * @return void
+     */
+    public function populateMissingWithDefaultValues(int $shopId);
 }
