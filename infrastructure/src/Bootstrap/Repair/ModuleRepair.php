@@ -59,6 +59,11 @@ class ModuleRepair implements ModuleRepairInterface
     private $logger;
 
     /**
+     * @var string[]
+     */
+    private $errors = [];
+
+    /**
      * @param \Module $module
      * @param \Db $db
      * @param array<string, InstallerInterface> $installers
@@ -95,35 +100,47 @@ class ModuleRepair implements ModuleRepairInterface
         $currentShopContext = $this->shopContext->getCurrent();
         $this->shopContext->setAllShopContext();
         $hadRegisteredHooks = $this->hasRegisteredHooks();
+        $this->errors = [];
 
         try {
-            // Every step runs even if a previous one failed, to restore as much as possible
-            $tabsRegistered = $this->runStep('admin tabs registration', function () {
+            $installerExecuted = $this->runInstallers();
+
+            // As on installation, tabs and hooks need successful installers: hooks must not run on missing tables.
+            // They are also what isRepairNeeded() checks, so a failed repair can be run again.
+            $tabsRegistered = $installerExecuted && $this->runStep('admin tabs registration', function () {
                 return $this->registerMissingTabs();
             });
-            $installerExecuted = $this->runInstallers();
-            $hooksRegistered = $this->runStep('hooks registration', function () use ($hooks) {
+            $hooksRegistered = $installerExecuted && $this->runStep('hooks registration', function () use ($hooks) {
                 return (bool) $this->module->registerHook($hooks);
             });
 
             // Hooks registered again are added last. When they were still there, the position chosen by the merchant is kept.
-            if (!$hadRegisteredHooks) {
-                $this->moveToFirstPaymentOption();
-            }
+            $positionUpdated = !$hooksRegistered || $hadRegisteredHooks || $this->runStep('payment options position', function () {
+                return $this->moveToFirstPaymentOption();
+            });
         } finally {
             $this->shopContext->setContext($currentShopContext);
         }
 
-        $result = $tabsRegistered && $installerExecuted && $hooksRegistered;
+        $result = $installerExecuted && $tabsRegistered && $hooksRegistered && $positionUpdated;
 
         $this->logger->info('Module repair finished', [
             'success' => $result,
             'tabsRegistered' => $tabsRegistered,
             'installerExecuted' => $installerExecuted,
             'hooksRegistered' => $hooksRegistered,
+            'positionUpdated' => $positionUpdated,
         ]);
 
         return $result;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function getErrors(): array
+    {
+        return $this->errors;
     }
 
     /**
@@ -160,12 +177,14 @@ class ModuleRepair implements ModuleRepairInterface
                 'exceptionCode' => $exception->getCode(),
                 'exceptionMessage' => $exception->getMessage(),
             ]);
+            $this->errors[] = $name . ': ' . $exception->getMessage();
 
             return false;
         }
 
         if (!$result) {
             $this->logger->error('Module repair failed: ' . $name);
+            $this->errors[] = $name;
         }
 
         return $result;
@@ -214,30 +233,42 @@ class ModuleRepair implements ModuleRepairInterface
     /**
      * Same as install(), which puts the module first among the payment options.
      *
-     * This is not a repair failure: PrestaShop returns false when the module is the only one
-     * on the hook, so there is nothing to move.
+     * Module::updatePosition() stops at the first shop it cannot update and returns false when the module
+     * is alone on the hook. So each shop is updated in its own context and the result is read from the database.
      *
-     * @return void
+     * @return bool
      */
-    private function moveToFirstPaymentOption()
+    private function moveToFirstPaymentOption(): bool
     {
-        try {
-            $hookId = (int) $this->db->getValue(
-                'SELECT `id_hook` FROM `' . _DB_PREFIX_ . 'hook` WHERE `name` = "paymentOptions"'
-            );
+        $hookId = (int) $this->db->getValue(
+            'SELECT `id_hook` FROM `' . _DB_PREFIX_ . 'hook` WHERE `name` = "paymentOptions"'
+        );
+        $shops = $this->db->executeS(
+            'SELECT `id_shop` FROM `' . _DB_PREFIX_ . 'hook_module` WHERE `id_hook` = ' . $hookId . ' AND `id_module` = ' . (int) $this->module->id
+        );
 
-            if ($hookId > 0 && $this->module->updatePosition($hookId, false, 1)) {
-                return;
+        if (!$hookId || !is_array($shops) || !$shops) {
+            return false;
+        }
+
+        $result = true;
+
+        foreach ($shops as $shop) {
+            if (!is_array($shop) || !isset($shop['id_shop']) || !is_numeric($shop['id_shop'])) {
+                continue;
             }
 
-            $this->logger->info('Module repair: payment options position not changed');
-        } catch (\Throwable $exception) {
-            $this->logger->warning('Module repair: payment options position not changed', [
-                'exception' => get_class($exception),
-                'exceptionCode' => $exception->getCode(),
-                'exceptionMessage' => $exception->getMessage(),
-            ]);
+            $shopId = (int) $shop['id_shop'];
+            $this->shopContext->setContext(['context' => \Shop::CONTEXT_SHOP, 'shop_id' => $shopId]);
+            $this->module->updatePosition($hookId, false, 1);
+
+            $firstModuleId = (int) $this->db->getValue(
+                'SELECT `id_module` FROM `' . _DB_PREFIX_ . 'hook_module` WHERE `id_hook` = ' . $hookId . ' AND `id_shop` = ' . $shopId . ' ORDER BY `position` ASC'
+            );
+            $result = $firstModuleId === (int) $this->module->id && $result;
         }
+
+        return $result;
     }
 
     /**

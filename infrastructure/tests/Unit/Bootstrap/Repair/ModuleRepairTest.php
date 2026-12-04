@@ -33,6 +33,10 @@ class ModuleRepairTest extends TestCase
 
     private const PAYMENT_OPTIONS_HOOK_ID = 7;
 
+    private const MODULE_ID = 12;
+
+    private const SHOP_CONTEXT = ['context' => 1, 'shop_id' => 1, 'group_shop_id' => 1];
+
     /** @var \Module|MockObject */
     private $module;
 
@@ -57,7 +61,7 @@ class ModuleRepairTest extends TestCase
     protected function setUp(): void
     {
         $this->module = $this->createMock(\Module::class);
-        $this->module->id = 12;
+        $this->module->id = self::MODULE_ID;
         $this->module->name = 'ps_checkout';
         $this->module->method('getTabs')->willReturn([
             ['class_name' => 'AdminAjaxPrestashopCheckout', 'visible' => false],
@@ -69,7 +73,7 @@ class ModuleRepairTest extends TestCase
         $this->nextInstaller = $this->createMock(InstallerInterface::class);
         $this->nextInstaller->method('init')->willReturn(true);
         $this->shopContext = $this->createMock(ShopContextInterface::class);
-        $this->shopContext->method('getCurrent')->willReturn(['context' => 1, 'shop_id' => 1, 'group_shop_id' => 1]);
+        $this->shopContext->method('getCurrent')->willReturn(self::SHOP_CONTEXT);
         $this->logger = $this->createMock(LoggerInterface::class);
 
         $this->moduleRepair = new ModuleRepair(
@@ -102,28 +106,33 @@ class ModuleRepairTest extends TestCase
         $this->assertTrue($this->moduleRepair->isRepairNeeded());
     }
 
-    public function testRepairRunsInstallerAndRegistersHooksInAllShopContext(): void
+    public function testRepairRunsInstallersAndRegistersTabsAndHooks(): void
     {
         $this->mockDatabaseState(true, 0);
 
         $this->shopContext->expects($this->once())->method('setAllShopContext');
-        $this->shopContext->expects($this->once())->method('setContext')
-            ->with(['context' => 1, 'shop_id' => 1, 'group_shop_id' => 1]);
         $this->installer->expects($this->once())->method('init')->willReturn(true);
+        $this->nextInstaller->expects($this->once())->method('init');
         $this->module->expects($this->once())->method('registerHook')->with(self::HOOKS)->willReturn(true);
 
         $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
+        $this->assertSame([], $this->moduleRepair->getErrors());
     }
 
-    public function testRepairFailsAndStillRegistersHooksWhenInstallerFails(): void
+    public function testRepairRestoresTheShopContext(): void
     {
         $this->mockDatabaseState(true, 0);
 
-        $this->installer->method('init')->willReturn(false);
-        $this->module->expects($this->once())->method('registerHook')->with(self::HOOKS)->willReturn(true);
-        $this->logger->expects($this->atLeastOnce())->method('error');
+        $this->installer->method('init')->willReturn(true);
+        $this->module->method('registerHook')->willReturn(true);
+        $contexts = [];
+        $this->shopContext->method('setContext')->willReturnCallback(function (array $context) use (&$contexts) {
+            $contexts[] = $context;
+        });
 
-        $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
+        $this->moduleRepair->repair(self::HOOKS);
+
+        $this->assertSame(self::SHOP_CONTEXT, end($contexts));
     }
 
     public function testRepairRunsTheNextInstallersWhenOneFails(): void
@@ -132,10 +141,10 @@ class ModuleRepairTest extends TestCase
 
         $this->installer->method('init')->willReturn(false);
         $this->nextInstaller->expects($this->once())->method('init');
-        $this->module->method('registerHook')->willReturn(true);
         $this->logger->expects($this->once())->method('error')->with('Module repair failed: installer execution: database tables');
 
         $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
+        $this->assertSame(['installer execution: database tables'], $this->moduleRepair->getErrors());
     }
 
     public function testRepairRunsTheNextInstallersWhenOneThrows(): void
@@ -144,19 +153,21 @@ class ModuleRepairTest extends TestCase
 
         $this->installer->method('init')->willThrowException(new \RuntimeException('Table creation failed'));
         $this->nextInstaller->expects($this->once())->method('init');
-        $this->module->method('registerHook')->willReturn(true);
+        $this->shopContext->expects($this->once())->method('setContext')->with(self::SHOP_CONTEXT);
 
         $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
+        $this->assertSame(['installer execution: database tables: Table creation failed'], $this->moduleRepair->getErrors());
     }
 
-    public function testRepairFailsAndRestoresShopContextWhenInstallerThrows(): void
+    public function testRepairDoesNotRegisterTabsAndHooksWhenAnInstallerFails(): void
     {
-        $this->mockDatabaseState(true, 0);
+        // Tab missing: registering it would need the database, so the test fails if the step runs
+        $this->mockDatabaseState(false, 0);
 
-        $this->installer->method('init')->willThrowException(new \RuntimeException('Table creation failed'));
-        $this->module->method('registerHook')->willReturn(true);
-        $this->shopContext->expects($this->once())->method('setContext');
-        $this->logger->expects($this->atLeastOnce())->method('error');
+        $this->installer->method('init')->willReturn(false);
+        $this->module->expects($this->never())->method('getTabs')->willReturn([]);
+        $this->module->expects($this->never())->method('registerHook');
+        $this->module->expects($this->never())->method('updatePosition');
 
         $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
     }
@@ -167,19 +178,41 @@ class ModuleRepairTest extends TestCase
 
         $this->installer->method('init')->willReturn(true);
         $this->module->method('registerHook')->willReturn(false);
+        $this->module->expects($this->never())->method('updatePosition');
 
         $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
+        $this->assertSame(['hooks registration'], $this->moduleRepair->getErrors());
     }
 
-    public function testRepairMovesTheModuleFirstAmongPaymentOptionsWhenHooksWereMissing(): void
+    public function testErrorsOfAPreviousRepairAreCleared(): void
+    {
+        $this->mockDatabaseState(true, 0);
+
+        $this->installer->method('init')->willReturnOnConsecutiveCalls(false, true);
+        $this->module->method('registerHook')->willReturn(true);
+
+        $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
+        $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
+        $this->assertSame([], $this->moduleRepair->getErrors());
+    }
+
+    public function testRepairMovesTheModuleFirstAmongPaymentOptionsInEveryShop(): void
     {
         $this->mockDatabaseState(true, 0);
 
         $this->installer->method('init')->willReturn(true);
         $this->module->method('registerHook')->willReturn(true);
-        $this->module->expects($this->once())->method('updatePosition')->with(self::PAYMENT_OPTIONS_HOOK_ID, false, 1)->willReturn(true);
+        $contexts = [];
+        $this->shopContext->method('setContext')->willReturnCallback(function (array $context) use (&$contexts) {
+            $contexts[] = $context;
+        });
+        $this->module->expects($this->exactly(2))->method('updatePosition')->with(self::PAYMENT_OPTIONS_HOOK_ID, false, 1);
 
         $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
+        $this->assertSame(
+            [['context' => \Shop::CONTEXT_SHOP, 'shop_id' => 1], ['context' => \Shop::CONTEXT_SHOP, 'shop_id' => 2], self::SHOP_CONTEXT],
+            $contexts
+        );
     }
 
     public function testRepairKeepsThePaymentOptionsPositionWhenHooksWereStillRegistered(): void
@@ -190,45 +223,48 @@ class ModuleRepairTest extends TestCase
         $this->module->method('registerHook')->willReturn(true);
         $this->module->expects($this->never())->method('updatePosition');
 
-        $this->moduleRepair->repair(self::HOOKS);
+        $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
     }
 
-    public function testRepairSucceedsWhenThePaymentOptionsPositionCannotBeUpdated(): void
+    public function testRepairSucceedsWhenTheModuleIsAloneOnPaymentOptions(): void
     {
         $this->mockDatabaseState(true, 0);
 
         $this->installer->method('init')->willReturn(true);
         $this->module->method('registerHook')->willReturn(true);
+        // PrestaShop returns false when there is nothing to move
         $this->module->method('updatePosition')->willReturn(false);
         $this->logger->expects($this->never())->method('error');
-        $this->logger->expects($this->never())->method('warning');
 
         $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
     }
 
-    public function testRepairSucceedsWhenThePaymentOptionsPositionUpdateThrows(): void
+    public function testRepairFailsWhenTheModuleIsNotFirstAmongPaymentOptions(): void
     {
-        $this->mockDatabaseState(true, 0);
+        $this->mockDatabaseState(true, 0, 34);
 
         $this->installer->method('init')->willReturn(true);
         $this->module->method('registerHook')->willReturn(true);
-        $this->module->method('updatePosition')->willThrowException(new \RuntimeException('Position update failed'));
-        $this->logger->expects($this->never())->method('error');
-        $this->logger->expects($this->once())->method('warning');
 
-        $this->assertTrue($this->moduleRepair->repair(self::HOOKS));
+        $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
+        $this->assertSame(['payment options position'], $this->moduleRepair->getErrors());
     }
 
-    private function mockDatabaseState(bool $tabExists, int $registeredHooks): void
+    private function mockDatabaseState(bool $tabExists, int $registeredHooks, int $firstPaymentModuleId = self::MODULE_ID): void
     {
+        $this->db->method('executeS')->willReturn([['id_shop' => '1'], ['id_shop' => '2']]);
         $this->db->method('getValue')->willReturnCallback(
-            function (string $query) use ($tabExists, $registeredHooks) {
-                if (strpos($query, 'hook_module') !== false) {
+            function (string $query) use ($tabExists, $registeredHooks, $firstPaymentModuleId) {
+                if (strpos($query, 'COUNT(*)') !== false) {
                     return (string) $registeredHooks;
                 }
 
                 if (strpos($query, 'paymentOptions') !== false) {
                     return (string) self::PAYMENT_OPTIONS_HOOK_ID;
+                }
+
+                if (strpos($query, 'ORDER BY `position`') !== false) {
+                    return (string) $firstPaymentModuleId;
                 }
 
                 return $tabExists ? '99' : false;

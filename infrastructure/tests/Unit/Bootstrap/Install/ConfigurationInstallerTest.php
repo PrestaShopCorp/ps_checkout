@@ -116,4 +116,15 @@ class ConfigurationInstallerTest extends TestCase
 
         $this->assertFalse($this->installer->init());
     }
+
+    public function testItKeepsWritingAfterAFailedWrite(): void
+    {
+        $this->shopRepository->method('getAll')->willReturn([1 => ['id_shop' => '1'], 2 => ['id_shop' => '2']]);
+        $this->configuration->method('existsForSpecificShop')->willReturn(false);
+        $this->configuration->expects($this->exactly(2 * count(DefaultConfiguration::DEFAULT_CONFIGURATION_VALUES)))
+            ->method('setForSpecificShop')
+            ->willReturn(false);
+
+        $this->assertFalse($this->installer->init());
+    }
 }

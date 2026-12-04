@@ -48,11 +48,13 @@ services:
       - '@PsCheckout\Infrastructure\Adapter\SystemConfiguration'
       - '@PsCheckout\Infrastructure\Adapter\Configuration'
 
-  PsCheckout\Infrastructure\Bootstrap\Repair\MissingFundingSourceInstaller:
-    class: PsCheckout\Infrastructure\Bootstrap\Repair\MissingFundingSourceInstaller
+  # Same as FundingSourceInstaller, but funding sources already stored keep their status and position
+  ps_checkout.repair.funding_source_installer:
+    class: PsCheckout\Infrastructure\Bootstrap\Install\FundingSourceInstaller
     arguments:
       - '@PsCheckout\Infrastructure\Repository\ShopRepository'
       - '@PsCheckout\Infrastructure\Repository\FundingSourceRepository'
+      - true
 
   # Same as OrderStateInstaller, but order state mappings already stored are kept
   ps_checkout.repair.order_state_installer:
@@ -72,7 +74,7 @@ services:
       -
         'database tables': '@PsCheckout\Infrastructure\Bootstrap\Install\DatabaseTableInstaller'
         'default configuration': '@PsCheckout\Infrastructure\Bootstrap\Install\ConfigurationInstaller'
-        'funding sources': '@PsCheckout\Infrastructure\Bootstrap\Repair\MissingFundingSourceInstaller'
+        'funding sources': '@ps_checkout.repair.funding_source_installer'
         'order states': '@ps_checkout.repair.order_state_installer'
         'compatibility rules': '@PsCheckout\Infrastructure\Bootstrap\Install\CompatibilityRulesInstaller'
       - '@PsCheckout\Infrastructure\Adapter\ShopContext'

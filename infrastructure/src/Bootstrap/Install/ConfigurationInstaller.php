@@ -59,7 +59,7 @@ class ConfigurationInstaller implements InstallerInterface
             foreach (DefaultConfiguration::DEFAULT_CONFIGURATION_VALUES as $name => $value) {
                 // A value saved as 0 or empty by the merchant must not be replaced by the default one
                 if (!$this->configuration->existsForSpecificShop($name, $shopId)) {
-                    $result = $result && $this->configuration->setForSpecificShop($name, $value, $shopId);
+                    $result = $this->configuration->setForSpecificShop($name, $value, $shopId) && $result;
                 }
             }
         }

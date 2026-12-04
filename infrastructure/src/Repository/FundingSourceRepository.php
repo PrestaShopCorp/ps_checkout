@@ -140,6 +140,10 @@ class FundingSourceRepository implements FundingSourceRepositoryInterface
     private function populate(int $shopId, bool $updateExisting)
     {
         $positionCounter = 0;
+        // A missing funding source is added last, so it never takes a position chosen by the merchant
+        $lastPosition = $updateExisting ? 0 : (int) $this->db->getValue(
+            'SELECT MAX(`position`) FROM `' . _DB_PREFIX_ . self::TABLE_NAME . '` WHERE `id_shop` = ' . (int) $shopId
+        );
 
         foreach (FundingSourceConfig::FUNDING_SOURCES as $name) {
             $query = new \DbQuery();
@@ -157,6 +161,10 @@ class FundingSourceRepository implements FundingSourceRepositoryInterface
             ];
 
             if (!$this->db->getRow($query)) {
+                if (!$updateExisting) {
+                    $data['position'] = ++$lastPosition;
+                }
+
                 \Db::getInstance()->insert(self::TABLE_NAME, $data);
             } elseif ($updateExisting) {
                 \Db::getInstance()->update(self::TABLE_NAME, $data, 'name = \'' . pSQL($name) . '\' AND id_shop = ' . (int) $shopId);

@@ -31,7 +31,9 @@ interface ModuleRepairInterface
     public function isRepairNeeded(): bool;
 
     /**
-     * Registers missing admin tabs, runs the installers again and registers the given hooks.
+     * Runs the installers again, then registers missing admin tabs and the given hooks.
+     * Every installer runs. Tabs and hooks are only registered when all installers succeeded,
+     * so a failed repair is still detected by isRepairNeeded() and can be run again.
      *
      * Merchant settings are kept: stored configuration values, funding sources status and order,
      * and order state mappings. As on installation, countries and currencies not supported by PayPal
@@ -44,4 +46,9 @@ interface ModuleRepairInterface
      * @return bool
      */
     public function repair(array $hooks): bool;
+
+    /**
+     * @return string[] Failed steps of the last repair, with the exception message when there is one
+     */
+    public function getErrors(): array;
 }

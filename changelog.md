@@ -13,10 +13,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **XO-3198** — Repair an incomplete module installation from the configuration page
   - A failed module reset or installation can leave the module installed without its admin tab and hooks, so the configuration page no longer works
   - The configuration page now detects a missing admin tab or a module without any registered hook, and shows a warning with a **Repair** button
-  - Repair registers the missing admin tabs, creates what is missing (tables, default configuration, order states, funding sources) and registers the module hooks
+  - Repair creates what is missing (tables, default configuration, order states, funding sources), then registers the missing admin tabs and the module hooks
   - Existing settings are kept: configuration values saved as disabled, the status and order of payment methods, and order state mappings
   - As on installation, countries and currencies not supported by PayPal are removed from the module restrictions
-  - Repair only runs when the installation is incomplete, and each repair step runs even if a previous one failed
+  - Repair only runs when the installation is incomplete
+  - When a step fails, the warning lists the failed steps and the Repair button stays available
+  - When the hooks were missing, the module is put first among the payment options in every shop
   - Default configuration is now created for every shop of a multistore, not only the first one
   - Each repair step is logged in the module logs
   - Translations added for the warning in: English, French, German, Spanish, Italian, Dutch, Polish, Portuguese

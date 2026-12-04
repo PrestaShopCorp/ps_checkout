@@ -195,7 +195,10 @@ class Ps_Checkout extends PaymentModule
         }
 
         if ($repairFailed || $moduleRepair->isRepairNeeded()) {
-            $this->context->smarty->assign('repairFailed', $repairFailed);
+            $this->context->smarty->assign([
+                'repairFailed' => $repairFailed,
+                'repairErrors' => $moduleRepair->getErrors(),
+            ]);
 
             return $this->display(__FILE__, 'views/templates/admin/repair.tpl');
         }

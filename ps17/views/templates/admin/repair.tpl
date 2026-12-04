@@ -17,15 +17,22 @@
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License version 3.0
  *}
 <div class="bootstrap">
-  <div class="alert alert-{if isset($repairFailed) && $repairFailed}danger{else}warning{/if}" role="alert">
+  <div class="alert alert-{if !empty($repairFailed)}danger{else}warning{/if}" role="alert">
     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;">
       <div style="flex: 1 1 300px;">
         <p>
           <strong>{l s='The module installation is incomplete.' mod='ps_checkout'}</strong>
           {l s='Some components required by PrestaShop Checkout are missing, usually after a failed module reset or installation. Click Repair to restore them. Your existing settings and orders are kept.' mod='ps_checkout'}
         </p>
-        {if isset($repairFailed) && $repairFailed}
+        {if !empty($repairFailed)}
           <p>{l s='The repair could not be completed. Check the module logs for details, then try again or contact support.' mod='ps_checkout'}</p>
+          {if !empty($repairErrors)}
+            <ul>
+              {foreach $repairErrors as $repairError}
+                <li>{$repairError|escape:'htmlall':'UTF-8'}</li>
+              {/foreach}
+            </ul>
+          {/if}
         {/if}
       </div>
       <form method="post" style="margin: 0; flex-shrink: 0;">
