@@ -36,6 +36,10 @@ services:
     class: 'Psr\Log\LoggerInterface'
     factory: ['@PsCheckout\Infrastructure\Logger\LoggerFactory', "build"]
 
+  ps_checkout.logger:
+    alias: 'Psr\Log\LoggerInterface'
+    public: true
+
   # HTTP client log channel — writes to a separate ps_checkout-http-{shopId} file
   PsCheckout\Infrastructure\Logger\HttpLoggerHandlerFactory:
     class: 'PsCheckout\Infrastructure\Logger\HttpLoggerHandlerFactory'

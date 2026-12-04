@@ -22,7 +22,7 @@ services:
       - '@PsCheckout\Infrastructure\Adapter\Context'
       - '@=service("ps_checkout.module").name'
 
-  Monolog\Handler\HandlerInterface:
+  ps_checkout.logger.handler:
     class: 'Monolog\Handler\HandlerInterface'
     factory: ['@PsCheckout\Infrastructure\Logger\LoggerHandlerFactory', "build"]
 
@@ -30,9 +30,9 @@ services:
     class: 'PsCheckout\Infrastructure\Logger\LoggerFactory'
     arguments:
       - '@=service("ps_checkout.module").name'
-      - '@Monolog\Handler\HandlerInterface'
+      - '@ps_checkout.logger.handler'
 
-  Psr\Log\LoggerInterface:
+  ps_checkout.logger:
     class: 'Psr\Log\LoggerInterface'
     factory: ['@PsCheckout\Infrastructure\Logger\LoggerFactory', "build"]
 
