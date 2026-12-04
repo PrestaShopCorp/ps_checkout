@@ -27,7 +27,7 @@ use PsCheckout\Core\PayPal\Card3DSecure\Card3DSecureConfiguration;
 use PsCheckout\Api\Http\OrderHttpClientInterface;
 use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
-use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCacheInterface;
+use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache;
 use PsCheckout\Core\PayPal\Order\Configuration\PayPalOrderIntent;
 use PsCheckout\Core\PayPal\Order\Entity\PayPalOrder;
 use PsCheckout\Core\PayPal\Order\Exception\PayPalOrderException;
@@ -47,7 +47,7 @@ class PayPalOrderProviderTest extends TestCase
     /** @var PayPalOrderProvider */
     private $provider;
 
-    /** @var PayPalOrderCacheInterface|MockObject */
+    /** @var PayPalOrderCache|MockObject */
     private $orderPayPalCache;
 
     /** @var OrderHttpClientInterface|MockObject */
@@ -55,7 +55,8 @@ class PayPalOrderProviderTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->orderPayPalCache = $this->createMock(PayPalOrderCacheInterface::class);
+        // refresh() is the real one: it reads and writes through the mocked getValue() and set().
+        $this->orderPayPalCache = $this->createPartialMock(PayPalOrderCache::class, ['has', 'getValue', 'set']);
         $this->orderHttpClient = $this->createMock(OrderHttpClientInterface::class);
 
         $this->provider = new PayPalOrderProvider(
@@ -353,9 +354,11 @@ class PayPalOrderProviderTest extends TestCase
             $this->cardOrder(['authentication_result' => self::AUTHENTICATION_RESULT])
         );
 
+        $stream = $this->createMock(StreamInterface::class);
+        $stream->method('__toString')->willReturn('');
         $response = $this->createMock(ResponseInterface::class);
         $response->method('getStatusCode')->willReturn(503);
-        $response->method('getBody')->willReturn('');
+        $response->method('getBody')->willReturn($stream);
         $this->orderHttpClient->method('fetchOrder')->willReturn($response);
 
         $this->expectException(PsCheckoutException::class);

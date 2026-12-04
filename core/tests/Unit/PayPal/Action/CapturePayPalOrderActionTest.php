@@ -76,7 +76,8 @@ class CapturePayPalOrderActionTest extends TestCase
         $this->configuration = $this->createMock(ConfigurationInterface::class);
         $this->payPalOrderRepository = $this->createMock(PayPalOrderRepositoryInterface::class);
         $this->orderHttpClient = $this->createMock(OrderHttpClientInterface::class);
-        $this->payPalOrderCache = $this->createMock(PayPalOrderCache::class);
+        // refresh() is the real one: it reads and writes through the mocked getValue() and set().
+        $this->payPalOrderCache = $this->createPartialMock(PayPalOrderCache::class, ['has', 'getValue', 'set']);
         $this->orderCompletedEventHandler = $this->createMock(EventHandlerInterface::class);
         $this->paymentPendingEventHandler = $this->createMock(EventHandlerInterface::class);
         $this->paymentCompletedEventHandler = $this->createMock(EventHandlerInterface::class);

@@ -28,7 +28,6 @@ use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCacheInterface;
 use PsCheckout\Core\PayPal\Order\Exception\PayPalOrderException;
 use PsCheckout\Core\PayPal\Order\Repository\PayPalOrderRepositoryInterface;
-use PsCheckout\Utility\Payload\PayPalOrderDataUtility;
 
 class PayPalOrderProvider implements PayPalOrderProviderInterface
 {
@@ -79,13 +78,9 @@ class PayPalOrderProvider implements PayPalOrderProviderInterface
             throw new PayPalOrderException('Paypal order id is not provided', PayPalOrderException::INVALID_ID);
         }
 
-        $data = [];
+        $data = $this->payPalOrderCache->has($id) ? $this->payPalOrderCache->getValue($id) : null;
 
-        if ($this->payPalOrderCache->has($id)) {
-            $data = $this->payPalOrderCache->getValue($id);
-        }
-
-        if (!empty($data) && in_array($data['status'], ['COMPLETED', 'CANCELED'])) {
+        if (is_array($data) && in_array($data['status'] ?? null, ['COMPLETED', 'CANCELED'], true)) {
             return $this->buildPayPalOrderResponse($data);
         }
 
@@ -95,13 +90,7 @@ class PayPalOrderProvider implements PayPalOrderProviderInterface
             throw new PsCheckoutException('PayPal Order not found', PsCheckoutException::PAYPAL_ORDER_NOT_FOUND);
         }
 
-        $orderToStoreInCache = !empty($data) && is_array($data)
-            ? PayPalOrderDataUtility::mergeFreshOrder($data, $payPalOrderResponse)
-            : $payPalOrderResponse;
-
-        $this->payPalOrderCache->set($id, $orderToStoreInCache);
-
-        return $this->buildPayPalOrderResponse($orderToStoreInCache);
+        return $this->buildPayPalOrderResponse($this->payPalOrderCache->refresh($id, $payPalOrderResponse));
     }
 
     /**

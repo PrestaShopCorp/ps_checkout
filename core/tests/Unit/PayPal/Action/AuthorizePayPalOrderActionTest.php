@@ -26,7 +26,7 @@ use PsCheckout\Api\Http\OrderHttpClientInterface;
 use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\PayPal\Order\Action\AuthorizePayPalOrderAction;
-use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCacheInterface;
+use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache;
 use PsCheckout\Core\PayPal\Order\Configuration\PayPalAuthorizationStatus;
 use PsCheckout\Core\PayPal\Order\Configuration\PayPalOrderStatus;
 use PsCheckout\Core\PayPal\Order\Entity\PayPalOrderAuthorization;
@@ -47,7 +47,7 @@ class AuthorizePayPalOrderActionTest extends TestCase
     private $orderHttpClient;
 
     /**
-     * @var MockObject|PayPalOrderCacheInterface
+     * @var MockObject|PayPalOrderCache
      */
     private $payPalOrderCache;
 
@@ -91,7 +91,8 @@ class AuthorizePayPalOrderActionTest extends TestCase
         parent::setUp();
 
         $this->orderHttpClient = $this->createMock(OrderHttpClientInterface::class);
-        $this->payPalOrderCache = $this->createMock(PayPalOrderCacheInterface::class);
+        // refresh() is the real one: it reads and writes through the mocked getValue() and set().
+        $this->payPalOrderCache = $this->createPartialMock(PayPalOrderCache::class, ['has', 'getValue', 'set']);
         $this->paymentPendingEventHandler = $this->createMock(EventHandlerInterface::class);
         $this->paymentDeniedEventHandler = $this->createMock(EventHandlerInterface::class);
         $this->payPalOrderProvider = $this->createMock(PayPalOrderProviderInterface::class);

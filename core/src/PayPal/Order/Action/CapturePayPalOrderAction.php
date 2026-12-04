@@ -30,7 +30,6 @@ use PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProviderInterface;
 use PsCheckout\Core\PayPal\Order\Repository\PayPalOrderRepositoryInterface;
 use PsCheckout\Core\PayPal\Order\Response\PayPalProcessorResponse;
 use PsCheckout\Infrastructure\Adapter\ConfigurationInterface;
-use PsCheckout\Utility\Payload\PayPalOrderDataUtility;
 
 class CapturePayPalOrderAction implements CapturePayPalOrderActionInterface
 {
@@ -109,21 +108,17 @@ class CapturePayPalOrderAction implements CapturePayPalOrderActionInterface
         $response = $this->orderHttpClient->captureOrder($payPalOrder->getId(), []);
 
         $orderPayPal = json_decode($response->getBody(), true);
-        $orderId = $orderPayPal['id'] ?? $payPalOrder->getId();
+        $orderPayPal = is_array($orderPayPal) ? $orderPayPal : [];
+        $orderId = isset($orderPayPal['id']) && is_string($orderPayPal['id']) ? $orderPayPal['id'] : $payPalOrder->getId();
 
-        $cachedOrder = $this->payPalOrderCache->getValue($orderId);
-        $this->payPalOrderCache->set($orderId, PayPalOrderDataUtility::mergeFreshOrder(
-            is_array($cachedOrder) ? $cachedOrder : [],
-            is_array($orderPayPal) ? $orderPayPal : [],
+        $this->payPalOrderCache->refresh(
+            $orderId,
+            $orderPayPal,
             $payPalOrder->getFundingSource(),
             $payPalOrder->getAuthenticationResult()
-        ));
+        );
 
         $payPalOrderResponse = $this->payPalOrderProvider->getById($orderId);
-
-        if (!$payPalOrderResponse) {
-            throw new PsCheckoutException('Capture declined', PsCheckoutException::PAYPAL_PAYMENT_CAPTURE_DECLINED);
-        }
 
         if ($payPalOrderResponse->getPaymentSource()) {
             $payPalOrderEntity = $this->payPalOrderRepository->getOneBy(['id' => $orderId]);

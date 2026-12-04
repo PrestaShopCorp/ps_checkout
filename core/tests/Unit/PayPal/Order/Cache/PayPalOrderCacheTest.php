@@ -18,12 +18,12 @@
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License version 3.0
  */
 
-namespace Unit\Payload;
+namespace PsCheckout\Core\Tests\Unit\PayPal\Order\Cache;
 
 use PHPUnit\Framework\TestCase;
-use PsCheckout\Utility\Payload\PayPalOrderDataUtility;
+use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache;
 
-class PayPalOrderDataUtilityTest extends TestCase
+class PayPalOrderCacheTest extends TestCase
 {
     private const AUTHENTICATION_RESULT = [
         'liability_shift' => 'POSSIBLE',
@@ -35,7 +35,7 @@ class PayPalOrderDataUtilityTest extends TestCase
         $cached = $this->cardOrder('CREATED', ['authentication_result' => self::AUTHENTICATION_RESULT]);
         $fresh = $this->cardOrder('CREATED');
 
-        $merged = PayPalOrderDataUtility::mergeFreshOrder($cached, $fresh);
+        $merged = $this->refresh($cached, $fresh);
 
         $this->assertSame($fresh['payment_source'], $merged['payment_source']);
     }
@@ -49,7 +49,7 @@ class PayPalOrderDataUtilityTest extends TestCase
         $freshResult = ['liability_shift' => 'NO', 'three_d_secure' => ['enrollment_status' => 'N']];
         $fresh = $this->cardOrder('CREATED', ['authentication_result' => $freshResult]);
 
-        $merged = PayPalOrderDataUtility::mergeFreshOrder($cached, $fresh);
+        $merged = $this->refresh($cached, $fresh);
 
         $this->assertSame($fresh['payment_source'], $merged['payment_source']);
     }
@@ -59,7 +59,7 @@ class PayPalOrderDataUtilityTest extends TestCase
         $cached = $this->cardOrder('CREATED', ['authentication_result' => self::AUTHENTICATION_RESULT]);
         $fresh = ['id' => 'ORDER-123', 'status' => 'APPROVED', 'payment_source' => ['paypal' => ['email_address' => 'buyer@example.com']]];
 
-        $merged = PayPalOrderDataUtility::mergeFreshOrder($cached, $fresh);
+        $merged = $this->refresh($cached, $fresh);
 
         $this->assertSame($fresh['payment_source'], $merged['payment_source']);
     }
@@ -74,7 +74,7 @@ class PayPalOrderDataUtilityTest extends TestCase
             'purchase_units' => [['shipping' => ['trackers' => [['id' => 'TRACKER-1']]]]],
         ];
 
-        $merged = PayPalOrderDataUtility::mergeFreshOrder($cached, $fresh);
+        $merged = $this->refresh($cached, $fresh);
 
         $this->assertSame('APPROVED', $merged['status']);
         $this->assertSame($cached['payment_source'], $merged['payment_source']);
@@ -93,7 +93,7 @@ class PayPalOrderDataUtilityTest extends TestCase
         $cached = $this->cardOrder('APPROVED', ['authentication_result' => self::AUTHENTICATION_RESULT, 'stale_field' => 'x']);
         $fresh = $this->cardOrder('COMPLETED');
 
-        $merged = PayPalOrderDataUtility::mergeFreshOrder($cached, $fresh, 'card', self::AUTHENTICATION_RESULT);
+        $merged = $this->refresh($cached, $fresh, 'card', self::AUTHENTICATION_RESULT);
 
         $this->assertSame('COMPLETED', $merged['status']);
         $this->assertSame(
@@ -107,7 +107,7 @@ class PayPalOrderDataUtilityTest extends TestCase
         $freshResult = ['liability_shift' => 'NO', 'three_d_secure' => ['enrollment_status' => 'N']];
         $fresh = $this->cardOrder('COMPLETED', ['authentication_result' => $freshResult]);
 
-        $merged = PayPalOrderDataUtility::mergeFreshOrder([], $fresh, 'card', self::AUTHENTICATION_RESULT);
+        $merged = $this->refresh(null, $fresh, 'card', self::AUTHENTICATION_RESULT);
 
         $this->assertSame($fresh['payment_source'], $merged['payment_source']);
     }
@@ -116,9 +116,37 @@ class PayPalOrderDataUtilityTest extends TestCase
     {
         $fresh = ['id' => 'ORDER-123', 'status' => 'COMPLETED', 'payment_source' => ['paypal' => ['email_address' => 'buyer@example.com']]];
 
-        $merged = PayPalOrderDataUtility::mergeFreshOrder([], $fresh, 'card', self::AUTHENTICATION_RESULT);
+        $merged = $this->refresh(null, $fresh, 'card', self::AUTHENTICATION_RESULT);
 
         $this->assertSame($fresh['payment_source'], $merged['payment_source']);
+    }
+
+    public function testItStoresTheMergedOrder(): void
+    {
+        $cached = $this->cardOrder('CREATED', ['authentication_result' => self::AUTHENTICATION_RESULT]);
+        $fresh = $this->cardOrder('APPROVED');
+
+        $cache = $this->createPartialMock(PayPalOrderCache::class, ['getValue', 'set']);
+        $cache->method('getValue')->with('ORDER-123')->willReturn($cached);
+        $cache->expects($this->once())->method('set')->with('ORDER-123', $fresh)->willReturn(true);
+
+        $this->assertSame($fresh, $cache->refresh('ORDER-123', $fresh));
+    }
+
+    /**
+     * @param array<string, mixed>|null $cached
+     * @param array<string, mixed> $fresh
+     * @param array<string, mixed>|null $authenticationResult
+     *
+     * @return array<mixed>
+     */
+    private function refresh($cached, array $fresh, ?string $fundingSource = null, ?array $authenticationResult = null): array
+    {
+        $cache = $this->createPartialMock(PayPalOrderCache::class, ['getValue', 'set']);
+        $cache->method('getValue')->willReturn($cached);
+        $cache->method('set')->willReturn(true);
+
+        return $cache->refresh('ORDER-123', $fresh, $fundingSource, $authenticationResult);
     }
 
     /**
