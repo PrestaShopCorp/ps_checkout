@@ -109,9 +109,13 @@ class AuthorizePayPalOrderAction implements AuthorizePayPalOrderActionInterface
         $response = $this->orderHttpClient->authorizeOrder($orderId, []);
 
         $orderPayPal = json_decode($response->getBody(), true);
-        $cachedOrder = $this->payPalOrderCache->getValue($orderId);
 
-        $this->payPalOrderCache->set($orderId, array_replace_recursive($cachedOrder ?? [], $orderPayPal ?? []));
+        $this->payPalOrderCache->refresh(
+            $orderId,
+            is_array($orderPayPal) ? $orderPayPal : [],
+            $payPalOrder->getFundingSource(),
+            $payPalOrder->getAuthenticationResult()
+        );
 
         $payPalOrderResponse = $this->payPalOrderProvider->getById($orderId);
 

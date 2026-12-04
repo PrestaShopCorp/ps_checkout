@@ -33,6 +33,26 @@ interface PayPalOrderCacheInterface
     public function updateOrderCache($orderResponse);
 
     /**
+     * Merges a fresh PayPal order into its cached copy, stores the result and returns it.
+     *
+     * PayPal responses can be partial (no `status` or `intent` after a tracker is added),
+     * so cached data is kept for the keys the fresh order does not carry.
+     * `payment_source` is the exception: when the fresh order carries it, it replaces the cached one,
+     * so that no cached 3D Secure result can outlive the response it came from.
+     *
+     * The capture and authorize responses carry no `authentication_result`.
+     * Pass the one the payment decision was taken on to keep it on the order.
+     *
+     * @param string $id PayPal order id
+     * @param array<mixed> $freshOrder
+     * @param string|null $fundingSource funding source the given authentication result belongs to
+     * @param array<mixed>|null $authenticationResult
+     *
+     * @return array<mixed>
+     */
+    public function refresh(string $id, array $freshOrder, $fundingSource = null, $authenticationResult = null): array;
+
+    /**
      * @param string $key the cache item key
      *
      * @return bool

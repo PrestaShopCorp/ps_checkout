@@ -26,7 +26,7 @@ use PsCheckout\Api\Http\OrderHttpClientInterface;
 use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\PayPal\Order\Action\AuthorizePayPalOrderAction;
-use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCacheInterface;
+use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache;
 use PsCheckout\Core\PayPal\Order\Configuration\PayPalAuthorizationStatus;
 use PsCheckout\Core\PayPal\Order\Configuration\PayPalOrderStatus;
 use PsCheckout\Core\PayPal\Order\Entity\PayPalOrderAuthorization;
@@ -47,7 +47,7 @@ class AuthorizePayPalOrderActionTest extends TestCase
     private $orderHttpClient;
 
     /**
-     * @var MockObject|PayPalOrderCacheInterface
+     * @var MockObject|PayPalOrderCache
      */
     private $payPalOrderCache;
 
@@ -91,7 +91,8 @@ class AuthorizePayPalOrderActionTest extends TestCase
         parent::setUp();
 
         $this->orderHttpClient = $this->createMock(OrderHttpClientInterface::class);
-        $this->payPalOrderCache = $this->createMock(PayPalOrderCacheInterface::class);
+        // refresh() is the real one: it reads and writes through the mocked getValue() and set().
+        $this->payPalOrderCache = $this->createPartialMock(PayPalOrderCache::class, ['has', 'getValue', 'set']);
         $this->paymentPendingEventHandler = $this->createMock(EventHandlerInterface::class);
         $this->paymentDeniedEventHandler = $this->createMock(EventHandlerInterface::class);
         $this->payPalOrderProvider = $this->createMock(PayPalOrderProviderInterface::class);
@@ -389,6 +390,49 @@ class AuthorizePayPalOrderActionTest extends TestCase
             }));
 
         $this->action->execute($payPalOrder);
+    }
+
+    /**
+     * The PayPal authorize response does not carry `authentication_result`.
+     */
+    public function testItKeepsTheDecidedAuthenticationResultInCacheAfterAuthorize(): void
+    {
+        $authenticationResult = [
+            'liability_shift' => 'POSSIBLE',
+            'three_d_secure' => ['enrollment_status' => 'Y', 'authentication_status' => 'Y'],
+        ];
+        $card = ['last_digits' => '1368', 'brand' => 'VISA'];
+        $decidedOrder = PayPalOrderResponseFactory::create([
+            'id' => 'ORDER-123',
+            'status' => PayPalOrderStatus::CREATED,
+            'intent' => 'AUTHORIZE',
+            'payment_source' => ['card' => $card + ['authentication_result' => $authenticationResult]],
+        ]);
+
+        $authorizedOrderData = [
+            'id' => 'ORDER-123',
+            'status' => 'COMPLETED',
+            'payment_source' => ['card' => $card],
+            'purchase_units' => [],
+        ];
+        $this->orderHttpClient->method('authorizeOrder')->willReturn($this->createHttpResponse($authorizedOrderData));
+
+        $this->payPalOrderCache->method('getValue')->willReturn([
+            'id' => 'ORDER-123',
+            'status' => PayPalOrderStatus::CREATED,
+            'payment_source' => ['card' => $card + ['authentication_result' => ['liability_shift' => 'NO'], 'stale_field' => 'x']],
+        ]);
+
+        $this->payPalOrderCache->expects($this->once())
+            ->method('set')
+            ->with('ORDER-123', $this->callback(function (array $data) use ($card, $authenticationResult): bool {
+                return $data['status'] === 'COMPLETED'
+                    && $data['payment_source'] === ['card' => $card + ['authentication_result' => $authenticationResult]];
+            }));
+
+        $this->payPalOrderProvider->method('getById')->willReturn(PayPalOrderResponseFactory::create($authorizedOrderData));
+
+        $this->action->execute($decidedOrder);
     }
 
     private function createPayPalOrder(string $orderId, string $status): PayPalOrderResponse
