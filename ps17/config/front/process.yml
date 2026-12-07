@@ -216,6 +216,7 @@ services:
       - '@PsCheckout\Core\PayPal\Order\Action\UpdatePayPalOrderPurchaseUnitAction'
       - '@Psr\Log\LoggerInterface'
       - '@PsCheckout\Infrastructure\Repository\OrderRepository'
+      - '@PsCheckout\Core\OrderState\Service\OrderStateMapper'
 
   PsCheckout\Core\PayPal\Order\Handler\OrderCompletedEventHandler:
     class: PsCheckout\Core\PayPal\Order\Handler\OrderCompletedEventHandler

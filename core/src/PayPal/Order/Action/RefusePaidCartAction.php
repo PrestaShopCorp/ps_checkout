@@ -21,6 +21,7 @@
 namespace PsCheckout\Core\PayPal\Order\Action;
 
 use Exception;
+use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\Order\Action\CreateOrderActionInterface;
 use PsCheckout\Core\PayPal\Order\Exception\CartAlreadyPaidException;
@@ -78,38 +79,53 @@ class RefusePaidCartAction implements RefusePaidCartActionInterface
         } catch (CartAlreadyPaidException $exception) {
             $paidPayPalOrder = $exception->getPaidPayPalOrder();
 
-            // The customer paid but the capture answer never reached the module: apply it now, as the
-            // capture path does, instead of waiting for the webhook.
             if ($paidPayPalOrder) {
-                // Saved here too: OrderCompletedEventHandler leaves a locally CANCELED PayPal order
-                // untouched (no transition from CANCELED), and its payments would not be saved.
-                try {
-                    $this->updatePayPalOrderPurchaseUnitAction->execute($paidPayPalOrder);
-                } catch (Exception $saveException) {
-                    $this->logger->error(
-                        'Payments of an already paid PayPal order could not be saved',
-                        ['cart_id' => $cartId, 'paypal_order_id' => $paidPayPalOrder->getId(), 'exception' => $saveException]
-                    );
-                }
-
-                try {
-                    $this->dispatchCaptureResultAction->execute($paidPayPalOrder);
-
-                    // Paid by an authorization: no capture to dispatch, the order is still created.
-                    if (!$paidPayPalOrder->getCapture()) {
-                        $this->createOrderAction->execute($paidPayPalOrder);
-                    }
-                } catch (Exception $syncException) {
-                    if ($syncException->getCode() !== PsCheckoutException::PRESTASHOP_ORDER_ALREADY_EXISTS) {
-                        $this->logger->error(
-                            'Order could not be created for an already paid PayPal order',
-                            ['cart_id' => $cartId, 'paypal_order_id' => $paidPayPalOrder->getId(), 'exception' => $syncException]
-                        );
-                    }
-                }
+                $this->recoverPaidOrder($cartId, $paidPayPalOrder);
             }
 
             throw $exception;
+        }
+    }
+
+    /**
+     * The customer paid but the capture answer never reached the module: apply it now, as the
+     * capture path does, instead of waiting for the webhook. A failure here is logged and must
+     * not stop the refusal.
+     *
+     * @param int $cartId
+     * @param PayPalOrderResponse $paidPayPalOrder
+     *
+     * @return void
+     */
+    private function recoverPaidOrder(int $cartId, PayPalOrderResponse $paidPayPalOrder)
+    {
+        $context = ['cart_id' => $cartId, 'paypal_order_id' => $paidPayPalOrder->getId()];
+
+        // Saved here too: OrderCompletedEventHandler leaves a locally CANCELED PayPal order
+        // untouched (no transition from CANCELED), and its payments would not be saved.
+        try {
+            $this->updatePayPalOrderPurchaseUnitAction->execute($paidPayPalOrder);
+        } catch (Exception $saveException) {
+            $this->logger->error(
+                'Payments of an already paid PayPal order could not be saved',
+                $context + ['exception' => $saveException]
+            );
+        }
+
+        try {
+            $this->dispatchCaptureResultAction->execute($paidPayPalOrder);
+
+            // Paid by an authorization: no capture to dispatch, the order is still created.
+            if (!$paidPayPalOrder->getCapture()) {
+                $this->createOrderAction->execute($paidPayPalOrder);
+            }
+        } catch (Exception $syncException) {
+            if ($syncException->getCode() !== PsCheckoutException::PRESTASHOP_ORDER_ALREADY_EXISTS) {
+                $this->logger->error(
+                    'Order could not be created for an already paid PayPal order',
+                    $context + ['exception' => $syncException]
+                );
+            }
         }
     }
 }

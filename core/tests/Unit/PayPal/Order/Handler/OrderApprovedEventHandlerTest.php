@@ -22,6 +22,9 @@ use PHPUnit\Framework\TestCase;
 use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\Order\Validator\OrderAuthorizationValidatorInterface;
+use PsCheckout\Core\OrderState\Configuration\OrderStateConfiguration;
+use PsCheckout\Core\OrderState\OrderStateException;
+use PsCheckout\Core\OrderState\Service\OrderStateMapperInterface;
 use PsCheckout\Core\PayPal\Order\Action\CapturePayPalOrderActionInterface;
 use PsCheckout\Core\PayPal\Order\Action\UpdatePayPalOrderPurchaseUnitActionInterface;
 use PsCheckout\Core\PayPal\Order\Entity\PayPalOrder;
@@ -33,6 +36,8 @@ use Psr\Log\LoggerInterface;
 
 class OrderApprovedEventHandlerTest extends TestCase
 {
+    const PENDING_STATE_ID = 14;
+
     /** @var PayPalOrderRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $payPalOrderRepository;
 
@@ -54,6 +59,9 @@ class OrderApprovedEventHandlerTest extends TestCase
     /** @var ReadOnlyCollectionRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $orderRepository;
 
+    /** @var OrderStateMapperInterface|\PHPUnit\Framework\MockObject\MockObject */
+    private $orderStateMapper;
+
     /** @var OrderApprovedEventHandler */
     private $handler;
 
@@ -66,6 +74,7 @@ class OrderApprovedEventHandlerTest extends TestCase
         $this->updatePayPalOrderPurchaseUnit = $this->createMock(UpdatePayPalOrderPurchaseUnitActionInterface::class);
         $this->logger = $this->createMock(LoggerInterface::class);
         $this->orderRepository = $this->createMock(ReadOnlyCollectionRepositoryInterface::class);
+        $this->orderStateMapper = $this->createMock(OrderStateMapperInterface::class);
 
         $this->handler = new OrderApprovedEventHandler(
             $this->payPalOrderRepository,
@@ -74,7 +83,8 @@ class OrderApprovedEventHandlerTest extends TestCase
             $this->capturePayPalOrderAction,
             $this->updatePayPalOrderPurchaseUnit,
             $this->logger,
-            $this->orderRepository
+            $this->orderRepository,
+            $this->orderStateMapper
         );
     }
 
@@ -156,11 +166,14 @@ class OrderApprovedEventHandlerTest extends TestCase
         $this->handler->handle($this->createPayPalOrderResponseMock());
     }
 
-    public function testHandleDoesNotCaptureWhenCartAlreadyHasAnOrder(): void
+    public function testHandleDoesNotCaptureWhenTheCartOrderComesFromAnotherPayment(): void
     {
         $this->payPalOrderRepository->method('getOneBy')->willReturn($this->createPayPalOrderMock());
         $this->checkPayPalOrderStatusAction->method('execute')->willReturn(true);
-        $this->orderRepository->method('getAllBy')->with(['id_cart' => 42])->willReturn([new \stdClass()]);
+        $this->orderStateMapper->method('getIdByKey')->willReturn(self::PENDING_STATE_ID);
+        $this->orderRepository->method('getAllBy')->with(['id_cart' => 42])->willReturn([
+            $this->createOrder('ps_wirepayment', self::PENDING_STATE_ID),
+        ]);
 
         $this->orderAuthorizationValidator->expects($this->never())->method('validate');
         $this->capturePayPalOrderAction->expects($this->never())->method('execute');
@@ -172,6 +185,57 @@ class OrderApprovedEventHandlerTest extends TestCase
                     return $context['paypal_order_id'] === 'ORDER-123' && $context['cart_id'] === 42;
                 })
             );
+
+        $this->handler->handle($this->createPayPalOrderResponseMock());
+    }
+
+    public function testHandleDoesNotCaptureWhenTheCartOrderIsNoLongerWaitingForPayment(): void
+    {
+        $this->payPalOrderRepository->method('getOneBy')->willReturn($this->createPayPalOrderMock());
+        $this->checkPayPalOrderStatusAction->method('execute')->willReturn(true);
+        $this->orderStateMapper->method('getIdByKey')->willReturn(self::PENDING_STATE_ID);
+        $this->orderRepository->method('getAllBy')->willReturn([
+            $this->createOrder('ps_checkout', self::PENDING_STATE_ID),
+            $this->createOrder('ps_checkout', 2),
+        ]);
+
+        $this->orderAuthorizationValidator->expects($this->never())->method('validate');
+        $this->capturePayPalOrderAction->expects($this->never())->method('execute');
+        $this->logger->expects($this->once())->method('warning')->with($this->stringContains('not captured'));
+
+        $this->handler->handle($this->createPayPalOrderResponseMock());
+    }
+
+    public function testHandleDoesNotCaptureWhenThePendingStateCannotBeRead(): void
+    {
+        $this->payPalOrderRepository->method('getOneBy')->willReturn($this->createPayPalOrderMock());
+        $this->checkPayPalOrderStatusAction->method('execute')->willReturn(true);
+        $this->orderStateMapper->method('getIdByKey')->willThrowException(new OrderStateException('Order state not found'));
+        $this->orderRepository->method('getAllBy')->willReturn([
+            $this->createOrder('ps_checkout', self::PENDING_STATE_ID),
+        ]);
+
+        $this->capturePayPalOrderAction->expects($this->never())->method('execute');
+
+        $this->handler->handle($this->createPayPalOrderResponseMock());
+    }
+
+    public function testHandleCapturesWhenTheCartOrderWaitsForThisPayment(): void
+    {
+        $this->payPalOrderRepository->method('getOneBy')->willReturn($this->createPayPalOrderMock());
+        $this->checkPayPalOrderStatusAction->method('execute')->willReturn(true);
+        $this->orderStateMapper->method('getIdByKey')
+            ->with(OrderStateConfiguration::PS_CHECKOUT_STATE_PENDING)
+            ->willReturn(self::PENDING_STATE_ID);
+        // PrestaShop gives the state as a string and can split one cart into several orders.
+        $this->orderRepository->method('getAllBy')->with(['id_cart' => 42])->willReturn([
+            $this->createOrder('ps_checkout', (string) self::PENDING_STATE_ID),
+            $this->createOrder('ps_checkout', (string) self::PENDING_STATE_ID),
+        ]);
+        $this->logger->expects($this->never())->method('warning');
+
+        $this->orderAuthorizationValidator->expects($this->once())->method('validate');
+        $this->capturePayPalOrderAction->expects($this->once())->method('execute');
 
         $this->handler->handle($this->createPayPalOrderResponseMock());
     }
@@ -209,6 +273,21 @@ class OrderApprovedEventHandlerTest extends TestCase
         $payPalOrder->method('hasTag')->willReturn($isDeleted);
 
         return $payPalOrder;
+    }
+
+    /**
+     * @param string $module
+     * @param int|string $currentState
+     *
+     * @return \stdClass
+     */
+    private function createOrder(string $module, $currentState)
+    {
+        $order = new \stdClass();
+        $order->module = $module;
+        $order->current_state = $currentState;
+
+        return $order;
     }
 
     /**

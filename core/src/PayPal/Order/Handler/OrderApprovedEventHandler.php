@@ -23,6 +23,9 @@ namespace PsCheckout\Core\PayPal\Order\Handler;
 use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\Order\Validator\OrderAuthorizationValidatorInterface;
+use PsCheckout\Core\OrderState\Configuration\OrderStateConfiguration;
+use PsCheckout\Core\OrderState\OrderStateException;
+use PsCheckout\Core\OrderState\Service\OrderStateMapperInterface;
 use PsCheckout\Core\PayPal\Order\Action\CapturePayPalOrderActionInterface;
 use PsCheckout\Core\PayPal\Order\Action\UpdatePayPalOrderPurchaseUnitActionInterface;
 use PsCheckout\Core\PayPal\Order\Configuration\PayPalOrderStatus;
@@ -69,6 +72,11 @@ class OrderApprovedEventHandler implements EventHandlerInterface
      */
     private $orderRepository;
 
+    /**
+     * @var OrderStateMapperInterface
+     */
+    private $orderStateMapper;
+
     public function __construct(
         PayPalOrderRepositoryInterface $payPalOrderRepository,
         PayPalCheckOrderStatusActionInterface $checkPayPalOrderStatusAction,
@@ -76,7 +84,8 @@ class OrderApprovedEventHandler implements EventHandlerInterface
         CapturePayPalOrderActionInterface $capturePayPalOrderAction,
         UpdatePayPalOrderPurchaseUnitActionInterface $updatePayPalOrderPurchaseUnit,
         LoggerInterface $logger,
-        ReadOnlyCollectionRepositoryInterface $orderRepository
+        ReadOnlyCollectionRepositoryInterface $orderRepository,
+        OrderStateMapperInterface $orderStateMapper
     ) {
         $this->payPalOrderRepository = $payPalOrderRepository;
         $this->checkPayPalOrderStatusAction = $checkPayPalOrderStatusAction;
@@ -85,6 +94,7 @@ class OrderApprovedEventHandler implements EventHandlerInterface
         $this->updatePayPalOrderPurchaseUnit = $updatePayPalOrderPurchaseUnit;
         $this->logger = $logger;
         $this->orderRepository = $orderRepository;
+        $this->orderStateMapper = $orderStateMapper;
     }
 
     /**
@@ -114,10 +124,14 @@ class OrderApprovedEventHandler implements EventHandlerInterface
             return;
         }
 
-        // A second PayPal order approved for a cart that is already ordered must not be charged.
-        if (!empty($this->orderRepository->getAllBy(['id_cart' => $payPalOrder->getIdCart()]))) {
+        // A PayPal order approved for a cart that is already ordered must not be charged, unless
+        // that order was created before the approval and still waits for this payment.
+        /** @var \Order[] $orders */
+        $orders = $this->orderRepository->getAllBy(['id_cart' => $payPalOrder->getIdCart()]);
+
+        if (!empty($orders) && !$this->areWaitingForPayment($orders)) {
             $this->logger->warning(
-                'PayPal order approved but not captured: the cart already has an order',
+                'PayPal order approved but not captured: the cart already has an order that does not wait for this payment',
                 [
                     'paypal_order_id' => $payPalOrderResponse->getId(),
                     'cart_id' => $payPalOrder->getIdCart(),
@@ -144,5 +158,31 @@ class OrderApprovedEventHandler implements EventHandlerInterface
         }
 
         $this->capturePayPalOrderAction->execute($payPalOrderResponse);
+    }
+
+    /**
+     * The module creates the order before the capture when the buyer has not approved the payment
+     * yet, or for Pay Upon Invoice. Such an order is a ps_checkout order in the "waiting for payment"
+     * state. An order paid another way, or already moved to another state, does not match.
+     *
+     * @param \Order[] $orders orders of the cart
+     *
+     * @return bool
+     */
+    private function areWaitingForPayment(array $orders): bool
+    {
+        try {
+            $pendingStateId = $this->orderStateMapper->getIdByKey(OrderStateConfiguration::PS_CHECKOUT_STATE_PENDING);
+        } catch (OrderStateException $exception) {
+            return false;
+        }
+
+        foreach ($orders as $order) {
+            if ($order->module !== 'ps_checkout' || (int) $order->current_state !== $pendingStateId) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

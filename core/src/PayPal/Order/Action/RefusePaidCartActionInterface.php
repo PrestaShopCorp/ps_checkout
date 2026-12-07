@@ -22,6 +22,12 @@ namespace PsCheckout\Core\PayPal\Order\Action;
 
 use PsCheckout\Core\PayPal\Order\Exception\CartAlreadyPaidException;
 
+/**
+ * Guard against a second payment on a cart that is already paid.
+ *
+ * When the cart is paid, it refuses with a CartAlreadyPaidException. When the first payment has
+ * no PrestaShop order yet, it creates that order before it refuses.
+ */
 interface RefusePaidCartActionInterface
 {
     /**
