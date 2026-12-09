@@ -322,3 +322,4 @@ $_MODULE['<{ps_checkout}prestashop>repair_f218cbdfdaf3c004af0f035e77207bbc'] = '
 $_MODULE['<{ps_checkout}prestashop>repair_3bfedc6511527b2893c23313579127c7'] = 'Enkele onderdelen die PrestaShop Checkout nodig heeft ontbreken, meestal na een mislukte reset of installatie van de module. Klik op Herstellen om ze terug te zetten. Uw bestaande instellingen en bestellingen blijven behouden.';
 $_MODULE['<{ps_checkout}prestashop>repair_0493d27e20d11e356e53e0a730b0ad08'] = 'Herstellen';
 $_MODULE['<{ps_checkout}prestashop>repair_a4dae593bc9de4a215d28dea80759059'] = 'Het herstel kon niet worden voltooid. Bekijk de logs van de module voor details en probeer het opnieuw of neem contact op met support.';
+$_MODULE['<{ps_checkout}prestashop>repair_9cf4701d6d48afa47e541b71939dc777'] = 'De module is hersteld, maar een stap is mislukt. Bekijk de logs van de module voor details of neem contact op met support.';

@@ -27,7 +27,11 @@
           </p>
         {/if}
         {if !empty($repairFailed)}
-          <p>{l s='The repair could not be completed. Check the module logs for details, then try again or contact support.' d='Modules.Checkout.Pscheckout'}</p>
+          {if !empty($repairNeeded)}
+            <p>{l s='The repair could not be completed. Check the module logs for details, then try again or contact support.' d='Modules.Checkout.Pscheckout'}</p>
+          {else}
+            <p>{l s='The module was repaired, but a step failed. Check the module logs for details or contact support.' d='Modules.Checkout.Pscheckout'}</p>
+          {/if}
           {if !empty($repairErrors)}
             <ul>
               {foreach $repairErrors as $repairError}

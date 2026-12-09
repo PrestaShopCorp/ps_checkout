@@ -98,12 +98,12 @@ class ModuleRepair implements ModuleRepairInterface
     public function repair(array $hooks): bool
     {
         $currentShopContext = $this->shopContext->getCurrent();
-        $this->shopContext->setAllShopContext();
-        // Read before any step: only these shops get the hooks and the first payment options position
-        $shopsWithoutHooks = $this->getShopsWithoutHooks();
         $this->errors = [];
 
         try {
+            $this->shopContext->setAllShopContext();
+            // Read before any step: only these shops get the hooks and the first payment options position
+            $shopsWithoutHooks = $this->getShopsWithoutHooks();
             $installerExecuted = $this->runInstallers();
 
             // As on installation, tabs and hooks need successful installers: hooks must not run on missing tables.
@@ -120,6 +120,16 @@ class ModuleRepair implements ModuleRepairInterface
             $positionUpdated = !$hooksRegistered || !$shopsWithoutHooks || $this->runStep('payment options position', function () use ($shopsWithoutHooks) {
                 return $this->moveToFirstPaymentOption($shopsWithoutHooks);
             });
+        } catch (\Throwable $exception) {
+            // Steps catch their own errors, so this is a failure before the first step
+            $this->logger->error('Module repair failed: preparation', [
+                'exception' => get_class($exception),
+                'exceptionCode' => $exception->getCode(),
+                'exceptionMessage' => $exception->getMessage(),
+            ]);
+            $this->errors[] = 'preparation: ' . $exception->getMessage();
+
+            return false;
         } finally {
             $this->shopContext->setContext($currentShopContext);
         }
@@ -233,6 +243,9 @@ class ModuleRepair implements ModuleRepairInterface
     }
 
     /**
+     * As install() does, a shop where the module is disabled is included: enabling the module later does not register its hooks.
+     * A shop where the merchant removed every hook by hand cannot be told apart, so it gets its hooks back.
+     *
      * @return int[] Shops where the module is not registered on any hook
      */
     private function getShopsWithoutHooks(): array

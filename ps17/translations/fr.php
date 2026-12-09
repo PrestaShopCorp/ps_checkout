@@ -322,3 +322,4 @@ $_MODULE['<{ps_checkout}prestashop>repair_f218cbdfdaf3c004af0f035e77207bbc'] = '
 $_MODULE['<{ps_checkout}prestashop>repair_3bfedc6511527b2893c23313579127c7'] = 'Certains composants nécessaires à PrestaShop Checkout sont manquants, généralement après l\'échec d\'une réinitialisation ou d\'une installation du module. Cliquez sur Réparer pour les restaurer. Vos paramètres et commandes existants sont conservés.';
 $_MODULE['<{ps_checkout}prestashop>repair_0493d27e20d11e356e53e0a730b0ad08'] = 'Réparer';
 $_MODULE['<{ps_checkout}prestashop>repair_a4dae593bc9de4a215d28dea80759059'] = 'La réparation n\'a pas pu être effectuée. Consultez les logs du module pour plus de détails, puis réessayez ou contactez le support.';
+$_MODULE['<{ps_checkout}prestashop>repair_9cf4701d6d48afa47e541b71939dc777'] = 'Le module a été réparé, mais une étape a échoué. Consultez les logs du module pour plus de détails ou contactez le support.';

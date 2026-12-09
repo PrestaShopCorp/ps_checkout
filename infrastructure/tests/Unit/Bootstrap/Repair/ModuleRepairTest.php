@@ -184,6 +184,19 @@ class ModuleRepairTest extends TestCase
         $this->assertSame(['hooks registration'], $this->moduleRepair->getErrors());
     }
 
+    public function testRepairFailsAndRestoresTheShopContextWhenItCannotBePrepared(): void
+    {
+        $this->db->method('executeS')->willThrowException(new \RuntimeException('Query failed'));
+
+        $this->installer->expects($this->never())->method('init');
+        $this->module->expects($this->never())->method('registerHook');
+        $this->shopContext->expects($this->once())->method('setContext')->with(self::SHOP_CONTEXT);
+        $this->logger->expects($this->once())->method('error')->with('Module repair failed: preparation');
+
+        $this->assertFalse($this->moduleRepair->repair(self::HOOKS));
+        $this->assertSame(['preparation: Query failed'], $this->moduleRepair->getErrors());
+    }
+
     public function testErrorsOfAPreviousRepairAreCleared(): void
     {
         $this->mockDatabaseState(true, 0);

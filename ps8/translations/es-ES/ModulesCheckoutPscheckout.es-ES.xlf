@@ -2664,6 +2664,11 @@
         <target>No se ha podido completar la reparación. Consulte los registros del módulo para obtener más detalles y vuelva a intentarlo o contacte con el soporte.</target>
         <note>Line: </note>
       </trans-unit>
+      <trans-unit id="9cf4701d6d48afa47e541b71939dc777">
+        <source>The module was repaired, but a step failed. Check the module logs for details or contact support.</source>
+        <target>El módulo se ha reparado, pero un paso ha fallado. Consulte los registros del módulo para obtener más detalles o contacte con el soporte.</target>
+        <note>Line: </note>
+      </trans-unit>
     </body>
   </file>
 </xliff>

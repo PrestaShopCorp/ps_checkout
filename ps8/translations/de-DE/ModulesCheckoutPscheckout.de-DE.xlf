@@ -2664,6 +2664,11 @@
         <target>Die Reparatur konnte nicht abgeschlossen werden. Prüfen Sie die Modul-Logs auf Details und versuchen Sie es erneut oder wenden Sie sich an den Support.</target>
         <note>Line: </note>
       </trans-unit>
+      <trans-unit id="9cf4701d6d48afa47e541b71939dc777">
+        <source>The module was repaired, but a step failed. Check the module logs for details or contact support.</source>
+        <target>Das Modul wurde repariert, aber ein Schritt ist fehlgeschlagen. Prüfen Sie die Modul-Logs auf Details oder wenden Sie sich an den Support.</target>
+        <note>Line: </note>
+      </trans-unit>
     </body>
   </file>
 </xliff>

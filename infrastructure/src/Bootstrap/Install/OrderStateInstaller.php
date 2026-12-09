@@ -187,13 +187,23 @@ class OrderStateInstaller implements InstallerInterface
      */
     private function isExistingOrderState(int $orderStateId): bool
     {
+        return $this->findOrderState($orderStateId) !== null;
+    }
+
+    /**
+     * @param int $orderStateId
+     *
+     * @return \OrderState|null Null when the order state does not exist or is deleted
+     */
+    private function findOrderState(int $orderStateId)
+    {
         if ($orderStateId <= 0) {
-            return false;
+            return null;
         }
 
         $orderState = new \OrderState($orderStateId);
 
-        return $orderState->id && !$orderState->deleted;
+        return $orderState->id && !$orderState->deleted ? $orderState : null;
     }
 
     /**
@@ -256,22 +266,8 @@ class OrderStateInstaller implements InstallerInterface
      */
     private function checkAlreadyInstalled(string $orderStateKey): bool
     {
-        $orderStateId = $this->configuration->getInteger($orderStateKey);
+        $orderState = $this->findOrderState($this->configuration->getInteger($orderStateKey));
 
-        if (!$orderStateId) {
-            return false;
-        }
-
-        $orderState = new \OrderState($orderStateId);
-
-        if (!$orderState->id) {
-            return false;
-        }
-
-        if ($orderState->module_name !== $this->moduleName || $orderState->deleted) {
-            return false;
-        }
-
-        return true;
+        return $orderState !== null && $orderState->module_name === $this->moduleName;
     }
 }
