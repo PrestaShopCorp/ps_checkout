@@ -22,10 +22,12 @@ namespace PsCheckout\Tests\Unit\PayPal\Order\Provider;
 
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use PsCheckout\Core\PayPal\Card3DSecure\Card3DSecureValidator;
+use PsCheckout\Core\PayPal\Card3DSecure\Card3DSecureConfiguration;
 use PsCheckout\Api\Http\OrderHttpClientInterface;
 use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
-use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCacheInterface;
+use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache;
 use PsCheckout\Core\PayPal\Order\Configuration\PayPalOrderIntent;
 use PsCheckout\Core\PayPal\Order\Entity\PayPalOrder;
 use PsCheckout\Core\PayPal\Order\Exception\PayPalOrderException;
@@ -37,10 +39,15 @@ use Psr\Http\Message\StreamInterface;
 
 class PayPalOrderProviderTest extends TestCase
 {
+    private const AUTHENTICATION_RESULT = [
+        'liability_shift' => 'POSSIBLE',
+        'three_d_secure' => ['enrollment_status' => 'Y', 'authentication_status' => 'Y'],
+    ];
+
     /** @var PayPalOrderProvider */
     private $provider;
 
-    /** @var PayPalOrderCacheInterface|MockObject */
+    /** @var PayPalOrderCache|MockObject */
     private $orderPayPalCache;
 
     /** @var OrderHttpClientInterface|MockObject */
@@ -48,7 +55,8 @@ class PayPalOrderProviderTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->orderPayPalCache = $this->createMock(PayPalOrderCacheInterface::class);
+        // refresh() is the real one: it reads and writes through the mocked getValue() and set().
+        $this->orderPayPalCache = $this->createPartialMock(PayPalOrderCache::class, ['has', 'getValue', 'set']);
         $this->orderHttpClient = $this->createMock(OrderHttpClientInterface::class);
 
         $this->provider = new PayPalOrderProvider(
@@ -295,5 +303,103 @@ class PayPalOrderProviderTest extends TestCase
         $this->expectExceptionCode(PsCheckoutException::PAYPAL_ORDER_NOT_FOUND);
 
         $this->provider->getById($orderId);
+    }
+
+    public function testItDoesNotKeepCachedAuthenticationResultMissingFromFreshOrder(): void
+    {
+        $cached = $this->cardOrder(['authentication_result' => self::AUTHENTICATION_RESULT]);
+        $fresh = $this->cardOrder();
+
+        $result = $this->getByIdWithCachedAndFreshOrder($cached, $fresh);
+
+        $this->assertNull($result->getAuthenticationResult());
+        $this->assertSame(
+            Card3DSecureConfiguration::DECISION_NO_DECISION,
+            (new Card3DSecureValidator())->getAuthorizationDecision($result)
+        );
+    }
+
+    public function testItUsesFreshAuthenticationResult(): void
+    {
+        $cached = $this->cardOrder(['authentication_result' => [
+            'liability_shift' => 'NO',
+            'three_d_secure' => ['enrollment_status' => 'Y', 'authentication_status' => 'N'],
+        ]]);
+        $fresh = $this->cardOrder(['authentication_result' => self::AUTHENTICATION_RESULT]);
+
+        $result = $this->getByIdWithCachedAndFreshOrder($cached, $fresh);
+
+        $this->assertSame(self::AUTHENTICATION_RESULT, $result->getAuthenticationResult());
+        $this->assertSame(
+            Card3DSecureConfiguration::DECISION_PROCEED,
+            (new Card3DSecureValidator())->getAuthorizationDecision($result)
+        );
+    }
+
+    public function testItKeepsCachedPaymentSourceWhenFreshOrderHasNone(): void
+    {
+        $cached = $this->cardOrder(['authentication_result' => self::AUTHENTICATION_RESULT]);
+        $fresh = ['id' => 'ORDER-123', 'purchase_units' => [], 'links' => []];
+
+        $result = $this->getByIdWithCachedAndFreshOrder($cached, $fresh);
+
+        $this->assertSame('CREATED', $result->getStatus());
+        $this->assertSame($cached['payment_source'], $result->getPaymentSource());
+    }
+
+    public function testItDoesNotFallBackToCachedOrderWhenFetchFails(): void
+    {
+        $this->orderPayPalCache->method('has')->willReturn(true);
+        $this->orderPayPalCache->method('getValue')->willReturn(
+            $this->cardOrder(['authentication_result' => self::AUTHENTICATION_RESULT])
+        );
+
+        $stream = $this->createMock(StreamInterface::class);
+        $stream->method('__toString')->willReturn('');
+        $response = $this->createMock(ResponseInterface::class);
+        $response->method('getStatusCode')->willReturn(503);
+        $response->method('getBody')->willReturn($stream);
+        $this->orderHttpClient->method('fetchOrder')->willReturn($response);
+
+        $this->expectException(PsCheckoutException::class);
+        $this->expectExceptionCode(PsCheckoutException::PAYPAL_ORDER_NOT_FOUND);
+
+        $this->provider->getById('ORDER-123');
+    }
+
+    /**
+     * @param array<string, mixed> $cached
+     * @param array<string, mixed> $fresh
+     */
+    private function getByIdWithCachedAndFreshOrder(array $cached, array $fresh): PayPalOrderResponse
+    {
+        $this->orderPayPalCache->method('has')->willReturn(true);
+        $this->orderPayPalCache->method('getValue')->willReturn($cached);
+
+        $stream = $this->createMock(StreamInterface::class);
+        $stream->method('__toString')->willReturn(json_encode($fresh));
+        $response = $this->createMock(ResponseInterface::class);
+        $response->method('getStatusCode')->willReturn(200);
+        $response->method('getBody')->willReturn($stream);
+        $this->orderHttpClient->method('fetchOrder')->willReturn($response);
+
+        return $this->provider->getById('ORDER-123');
+    }
+
+    /**
+     * @param array<string, mixed> $cardExtra
+     *
+     * @return array<string, mixed>
+     */
+    private function cardOrder(array $cardExtra = []): array
+    {
+        return [
+            'id' => 'ORDER-123',
+            'status' => 'CREATED',
+            'intent' => PayPalOrderIntent::CAPTURE,
+            'payment_source' => ['card' => ['last_digits' => '1368', 'brand' => 'VISA'] + $cardExtra],
+            'purchase_units' => [],
+            'links' => [],
+        ];
     }
 }

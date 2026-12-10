@@ -69,6 +69,37 @@ class PayPalOrderCache extends ChainAdapter implements PayPalOrderCacheInterface
     /**
      * {@inheritdoc}
      */
+    public function refresh(string $id, array $freshOrder, $fundingSource = null, $authenticationResult = null): array
+    {
+        $cachedOrder = $this->getValue($id);
+
+        $freshOrder = array_filter($freshOrder, static function ($value) {
+            return $value !== null;
+        });
+
+        $order = array_replace_recursive(is_array($cachedOrder) ? $cachedOrder : [], $freshOrder);
+
+        if (isset($freshOrder['payment_source']) && is_array($freshOrder['payment_source'])) {
+            $order['payment_source'] = $freshOrder['payment_source'];
+
+            if ($fundingSource
+                && $authenticationResult
+                && isset($order['payment_source'][$fundingSource])
+                && is_array($order['payment_source'][$fundingSource])
+                && !isset($order['payment_source'][$fundingSource]['authentication_result'])
+            ) {
+                $order['payment_source'][$fundingSource]['authentication_result'] = $authenticationResult;
+            }
+        }
+
+        $this->set($id, $order);
+
+        return $order;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
     public function has($key): bool
     {
         return parent::hasItem($key);

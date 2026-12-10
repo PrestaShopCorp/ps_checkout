@@ -78,29 +78,19 @@ class PayPalOrderProvider implements PayPalOrderProviderInterface
             throw new PayPalOrderException('Paypal order id is not provided', PayPalOrderException::INVALID_ID);
         }
 
-        $data = [];
+        $data = $this->payPalOrderCache->has($id) ? $this->payPalOrderCache->getValue($id) : null;
 
-        if ($this->payPalOrderCache->has($id)) {
-            $data = $this->payPalOrderCache->getValue($id);
-        }
-
-        if (!empty($data) && in_array($data['status'], ['COMPLETED', 'CANCELED'])) {
+        if (is_array($data) && in_array($data['status'] ?? null, ['COMPLETED', 'CANCELED'], true)) {
             return $this->buildPayPalOrderResponse($data);
         }
 
         $payPalOrderResponse = $this->fetchOrder($id);
 
-        $orderToStoreInCache = !empty($data)
-            ? array_replace_recursive($data, array_filter($payPalOrderResponse, static function ($value) { return $value !== null; }))
-            : $payPalOrderResponse;
-
-        if (!$orderToStoreInCache) {
+        if (!$payPalOrderResponse) {
             throw new PsCheckoutException('PayPal Order not found', PsCheckoutException::PAYPAL_ORDER_NOT_FOUND);
         }
 
-        $this->payPalOrderCache->set($id, $orderToStoreInCache);
-
-        return $this->buildPayPalOrderResponse($orderToStoreInCache);
+        return $this->buildPayPalOrderResponse($this->payPalOrderCache->refresh($id, $payPalOrderResponse));
     }
 
     /**
