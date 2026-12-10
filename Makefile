@@ -47,7 +47,7 @@ php-unit-core:
 php-unit-presentation:
 	docker exec -i $${MODULE_VERSION}-ps-prestashop-$${PS_VERSION_TAG} bash -c "php modules/ps_checkout/vendor/bin/phpunit --configuration=modules/ps_checkout/vendor/invertus/presentation/tests/phpunit.xml --bootstrap=modules/ps_checkout/vendor/invertus/presentation/tests/bootstrap.php"
 
-unit-test: php-unit-api php-unit-utility php-unit-core php-unit-presentation
+unit-test: php-unit-api php-unit-utility php-unit-core php-unit-presentation php-unit-infrastructure
 
 create-test-db:
 	docker exec -i $${MODULE_VERSION}-ps-mysql-$${PS_VERSION_TAG} bash -c "mysql -uroot -pprestashop -e \"DROP DATABASE IF EXISTS test_prestashop; CREATE DATABASE test_prestashop CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\""
