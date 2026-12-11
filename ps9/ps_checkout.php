@@ -204,7 +204,7 @@ class Ps_Checkout extends PaymentModule
 
         try {
             /** @var PsAccounts $psAccountsFacade */
-            $psAccountsFacade = $this->getService(PsAccounts::class);
+            $psAccountsFacade = $this->getService('ps_checkout.ps_accounts.facade');
             /** @var InstallerPresenter $psAccountsPresenter */
             $psAccountsPresenter = $psAccountsFacade->getPsAccountsPresenter();
             $contextPsAccounts = $psAccountsPresenter->present();

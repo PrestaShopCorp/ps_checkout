@@ -70,5 +70,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - PrestaShop 9: do not replace the shop's `Psr\Log\LoggerInterface` service
   - The module config is merged into the PrestaShop containers, so its `Psr\Log\LoggerInterface` and `Monolog\Handler\HandlerInterface` services replaced the shop ones: core logs (e.g. the back-office login log) went to the module log file instead of the shop logs
   - The module logger is now the `ps_checkout.logger` service (handler: `ps_checkout.logger.handler`); ps8 and ps17 get a `ps_checkout.logger` alias for the shared front controller code
+  - The ps_accounts installer, the `PsAccounts` facade and the cache directory provider are now the `ps_checkout.ps_accounts.installer`, `ps_checkout.ps_accounts.facade` and `ps_checkout.cache_directory_provider` services, so the module no longer defines a service under a vendor class id
 - Integration tests: create a fresh `test_prestashop` database automatically before each run (`make create-test-db`)
 - Integration tests: add `stderr="true"` to `phpunit-integration.xml` to prevent "headers already sent" errors caused by PHPUnit output conflicting with PHP session start
