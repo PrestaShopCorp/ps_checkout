@@ -34,7 +34,7 @@ make phpstan               # PHPStan static analysis (uses $MODULE_VERSION)
 make phpstan-baseline      # Regenerate PHPStan baseline for current $MODULE_VERSION
 make phpstan-baseline-all  # Regenerate baselines for all versions
 
-make unit-test             # All unit tests (api, utility, core, presentation)
+make unit-test             # All unit tests (api, utility, core, presentation, infrastructure)
 make create-test-db        # Drop + recreate test_prestashop from prestashop (required before integration tests)
 make integration-test      # create-test-db + all integration tests (module, core, infrastructure)
 make test                  # Full test suite
@@ -44,6 +44,7 @@ make php-unit-core
 make php-unit-api
 make php-unit-utility
 make php-unit-presentation
+make php-unit-infrastructure
 make php-integration
 make php-integration-core
 make php-integration-infrastructure

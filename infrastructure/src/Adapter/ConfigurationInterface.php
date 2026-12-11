@@ -70,6 +70,18 @@ interface ConfigurationInterface
     public function getForSpecificShop(string $key, int $shopId, $idLang = null);
 
     /**
+     * Tells if a configuration key is stored for a shop, for its shop group or for all shops.
+     *
+     * Unlike getForSpecificShop(), a stored value of 0 or an empty value counts as existing.
+     *
+     * @param string $key
+     * @param int $shopId
+     *
+     * @return bool
+     */
+    public function existsForSpecificShop(string $key, int $shopId): bool;
+
+    /**
      * Update configuration key and value into database (automatically insert if key does not exist).
      *
      * Values are inserted/updated directly using SQL, because using (Configuration) ObjectModel

@@ -20,11 +20,13 @@
 
 namespace PsCheckout\Core\Tests\Unit\PayPal\Order\Action;
 
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use PsCheckout\Api\Http\OrderHttpClientInterface;
 use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\PayPal\Order\Action\CapturePayPalOrderAction;
+use PsCheckout\Core\PayPal\Order\Action\DispatchCaptureResultAction;
 use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache;
 use PsCheckout\Core\PayPal\Order\Configuration\PayPalCaptureStatus;
 use PsCheckout\Core\PayPal\Order\Handler\EventHandlerInterface;
@@ -39,22 +41,31 @@ use Psr\Http\Message\StreamInterface;
 
 class CapturePayPalOrderActionTest extends TestCase
 {
+    /** @var MockObject&ConfigurationInterface */
     private $configuration;
 
+    /** @var MockObject&PayPalOrderRepositoryInterface */
     private $payPalOrderRepository;
 
+    /** @var MockObject&OrderHttpClientInterface */
     private $orderHttpClient;
 
+    /** @var MockObject&PayPalOrderCache */
     private $payPalOrderCache;
 
+    /** @var MockObject&EventHandlerInterface */
     private $orderCompletedEventHandler;
 
+    /** @var MockObject&EventHandlerInterface */
     private $paymentPendingEventHandler;
 
+    /** @var MockObject&EventHandlerInterface */
     private $paymentCompletedEventHandler;
 
+    /** @var MockObject&EventHandlerInterface */
     private $paymentDeniedEventHandler;
 
+    /** @var MockObject&PayPalOrderProviderInterface */
     private $payPalOrderProvider;
 
     private $action;
@@ -66,7 +77,8 @@ class CapturePayPalOrderActionTest extends TestCase
         $this->configuration = $this->createMock(ConfigurationInterface::class);
         $this->payPalOrderRepository = $this->createMock(PayPalOrderRepositoryInterface::class);
         $this->orderHttpClient = $this->createMock(OrderHttpClientInterface::class);
-        $this->payPalOrderCache = $this->createMock(PayPalOrderCache::class);
+        // refresh() is the real one: it reads and writes through the mocked getValue() and set().
+        $this->payPalOrderCache = $this->createPartialMock(PayPalOrderCache::class, ['has', 'getValue', 'set']);
         $this->orderCompletedEventHandler = $this->createMock(EventHandlerInterface::class);
         $this->paymentPendingEventHandler = $this->createMock(EventHandlerInterface::class);
         $this->paymentCompletedEventHandler = $this->createMock(EventHandlerInterface::class);
@@ -78,10 +90,12 @@ class CapturePayPalOrderActionTest extends TestCase
             $this->payPalOrderRepository,
             $this->orderHttpClient,
             $this->payPalOrderCache,
-            $this->orderCompletedEventHandler,
-            $this->paymentPendingEventHandler,
-            $this->paymentCompletedEventHandler,
-            $this->paymentDeniedEventHandler,
+            new DispatchCaptureResultAction(
+                $this->orderCompletedEventHandler,
+                $this->paymentPendingEventHandler,
+                $this->paymentCompletedEventHandler,
+                $this->paymentDeniedEventHandler
+            ),
             $this->payPalOrderProvider
         );
     }
@@ -285,5 +299,52 @@ class CapturePayPalOrderActionTest extends TestCase
 
         $result = $this->action->execute($initialResponse);
         $this->assertInstanceOf(PayPalOrderResponse::class, $result);
+    }
+
+    /**
+     * The PayPal capture response never carries `authentication_result`.
+     */
+    public function testItKeepsTheDecidedAuthenticationResultInCacheAfterCapture(): void
+    {
+        $authenticationResult = [
+            'liability_shift' => 'POSSIBLE',
+            'three_d_secure' => ['enrollment_status' => 'Y', 'authentication_status' => 'Y'],
+        ];
+        $card = ['last_digits' => '1368', 'brand' => 'VISA'];
+        $decidedOrder = PayPalOrderResponseFactory::create([
+            'id' => 'ORDER-123',
+            'payment_source' => ['card' => $card + ['authentication_result' => $authenticationResult]],
+        ]);
+
+        $responseBody = $this->createMock(StreamInterface::class);
+        $responseBody->method('__toString')->willReturn(json_encode([
+            'id' => 'ORDER-123',
+            'status' => PayPalCaptureStatus::COMPLETED,
+            'payment_source' => ['card' => $card],
+        ]));
+        $httpResponse = $this->createMock(ResponseInterface::class);
+        $httpResponse->method('getBody')->willReturn($responseBody);
+        $this->orderHttpClient->method('captureOrder')->willReturn($httpResponse);
+
+        $this->payPalOrderCache->method('getValue')->willReturn([
+            'id' => 'ORDER-123',
+            'status' => 'CREATED',
+            'payment_source' => ['card' => $card + ['authentication_result' => ['liability_shift' => 'NO'], 'stale_field' => 'x']],
+        ]);
+
+        $this->payPalOrderCache->expects($this->once())
+            ->method('set')
+            ->with('ORDER-123', $this->callback(function (array $data) use ($card, $authenticationResult): bool {
+                return $data['status'] === PayPalCaptureStatus::COMPLETED
+                    && $data['payment_source'] === ['card' => $card + ['authentication_result' => $authenticationResult]];
+            }));
+
+        $this->payPalOrderProvider->method('getById')->willReturn(PayPalOrderResponseFactory::create([
+            'status' => PayPalCaptureStatus::COMPLETED,
+        ]));
+
+        /** @var CapturePayPalOrderAction $action */
+        $action = $this->action;
+        $action->execute($decidedOrder);
     }
 }

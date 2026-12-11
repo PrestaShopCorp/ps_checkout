@@ -10,6 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **XO-3198** — Repair an incomplete module installation from the configuration page
+  - A failed module reset or installation can leave the module installed without its admin tab and hooks, so the configuration page no longer works
+  - The configuration page now detects a missing admin tab or a module without any registered hook, and shows a warning with a **Repair** button
+  - Repair creates what is missing (tables, default configuration, order states, funding sources), then registers the missing admin tabs and the module hooks
+  - Existing settings are kept: configuration values saved as disabled, the status and order of payment methods, and order state mappings to an order state that still exists
+  - Hooks are only registered in the shops where the module has none, so hooks removed on purpose are not added again
+  - As on installation, countries and currencies not supported by PayPal are removed from the module restrictions
+  - Repair only runs when the installation is incomplete
+  - When a step fails, the warning lists the failed steps. The Repair button stays available as long as the installation is incomplete
+  - In the shops where the hooks were missing, the module is put first among the payment options
+  - Default configuration is now created for every shop of a multistore, not only the first one
+  - Each repair step is logged in the module logs
+  - Translations added for the warning in: English, French, German, Spanish, Italian, Dutch, Polish, Portuguese
 - **XO-3014** — Handle 422 MDU registration error on order creation
   - Detect `SHOP_NOT_REGISTERED_IN_MDU` error code returned by `order-api` with HTTP 422
   - Display a polite, generic message to the buyer: *"This payment method is temporarily unavailable, please choose another one."*
@@ -41,6 +54,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - The `3DS_NOT_REQUIRED` tag is only added again to orders that really had no 3D Secure. Orders saved since v5.3.2 with `SCA_WHEN_REQUIRED` keep a wrong tag
   - Log a warning when a `CHECKOUT.ORDER.APPROVED` webhook does not capture because the order validation failed
   - Log a warning in the `payment` front controller when the order is not captured after the 3D Secure step (failed 3D Secure, no 3D Secure result with `SCA_ALWAYS`, retry without a `payer-action` link)
+- **XO-3156** — Do not charge a customer twice for one cart
+  - A `CHECKOUT.ORDER.APPROVED` webhook no longer captures a PayPal order when the cart already has a PrestaShop order. A warning is logged with the PayPal order ID and the cart ID
+  - It still captures when that order was created by the module before the buyer approved and is still in the "waiting for payment" state, so such an order does not stay unpaid
+  - No new PayPal order is created for a cart that already has a PrestaShop order, or whose previous PayPal order is paid at PayPal (for example after a capture that timed out on the module side). A previous order with a declined or failed capture does not block a new payment
+  - In that last case the capture PayPal reports is applied as after a normal capture (local PayPal order, capture, PrestaShop order), and the customer sees: *"Your payment for this cart was already received. Please check your order confirmation email before paying again."*
+  - Express checkout from the product page: a paid cart is refused before the product is added, so the cart keeps what was paid
+  - A previous PayPal order cancelled on the shop side is still read from PayPal before a new one is created: a cancel request does not prove that PayPal did not capture it
+  - New `PsCheckoutException::CART_ALREADY_PAID` exception code (`84`)
 - **XO-3161** — Hide the Express Checkout and Pay Later buttons when guest checkout is disabled (regression from v7.4.4.1)
   - With `PS_GUEST_CHECKOUT_ENABLED` off, the buttons were shown on the product page, the cart page and the checkout personal-information step, but `/ExpressCheckout` refused the payment with a 403 after the PayPal approval
   - The six `ps_checkout*Enabled` front-office flags for these buttons are now `false`, and the `buttons` SDK component is no longer loaded for them on the cart and product pages

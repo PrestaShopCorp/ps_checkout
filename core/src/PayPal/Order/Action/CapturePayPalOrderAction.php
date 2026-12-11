@@ -25,7 +25,6 @@ use PsCheckout\Api\ValueObject\PayPalOrderResponse;
 use PsCheckout\Core\Exception\PsCheckoutException;
 use PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCacheInterface;
 use PsCheckout\Core\PayPal\Order\Configuration\PayPalCaptureStatus;
-use PsCheckout\Core\PayPal\Order\Handler\EventHandlerInterface;
 use PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProviderInterface;
 use PsCheckout\Core\PayPal\Order\Repository\PayPalOrderRepositoryInterface;
 use PsCheckout\Core\PayPal\Order\Response\PayPalProcessorResponse;
@@ -54,24 +53,9 @@ class CapturePayPalOrderAction implements CapturePayPalOrderActionInterface
     private $payPalOrderCache;
 
     /**
-     * @var EventHandlerInterface
+     * @var DispatchCaptureResultActionInterface
      */
-    private $orderCompletedEventHandler;
-
-    /**
-     * @var EventHandlerInterface
-     */
-    private $paymentPendingEventHandler;
-
-    /**
-     * @var EventHandlerInterface
-     */
-    private $paymentCompletedEventHandler;
-
-    /**
-     * @var EventHandlerInterface
-     */
-    private $paymentDeniedEventHandler;
+    private $dispatchCaptureResultAction;
 
     /**
      * @var PayPalOrderProviderInterface
@@ -83,20 +67,14 @@ class CapturePayPalOrderAction implements CapturePayPalOrderActionInterface
         PayPalOrderRepositoryInterface $payPalOrderRepository,
         OrderHttpClientInterface $orderHttpClient,
         PayPalOrderCacheInterface $payPalOrderCache,
-        EventHandlerInterface $orderCompletedEventHandler,
-        EventHandlerInterface $paymentPendingEventHandler,
-        EventHandlerInterface $paymentCompletedEventHandler,
-        EventHandlerInterface $paymentDeniedEventHandler,
+        DispatchCaptureResultActionInterface $dispatchCaptureResultAction,
         PayPalOrderProviderInterface $payPalOrderProvider
     ) {
         $this->configuration = $configuration;
         $this->payPalOrderRepository = $payPalOrderRepository;
         $this->orderHttpClient = $orderHttpClient;
         $this->payPalOrderCache = $payPalOrderCache;
-        $this->orderCompletedEventHandler = $orderCompletedEventHandler;
-        $this->paymentPendingEventHandler = $paymentPendingEventHandler;
-        $this->paymentCompletedEventHandler = $paymentCompletedEventHandler;
-        $this->paymentDeniedEventHandler = $paymentDeniedEventHandler;
+        $this->dispatchCaptureResultAction = $dispatchCaptureResultAction;
         $this->payPalOrderProvider = $payPalOrderProvider;
     }
 
@@ -108,16 +86,17 @@ class CapturePayPalOrderAction implements CapturePayPalOrderActionInterface
         $response = $this->orderHttpClient->captureOrder($payPalOrder->getId(), []);
 
         $orderPayPal = json_decode($response->getBody(), true);
-        $orderId = $orderPayPal['id'] ?? $payPalOrder->getId();
+        $orderPayPal = is_array($orderPayPal) ? $orderPayPal : [];
+        $orderId = isset($orderPayPal['id']) && is_string($orderPayPal['id']) ? $orderPayPal['id'] : $payPalOrder->getId();
 
-        $cachedOrder = $this->payPalOrderCache->getValue($orderId);
-        $this->payPalOrderCache->set($orderId, array_replace_recursive($cachedOrder ?? [], $orderPayPal ?? []));
+        $this->payPalOrderCache->refresh(
+            $orderId,
+            $orderPayPal,
+            $payPalOrder->getFundingSource(),
+            $payPalOrder->getAuthenticationResult()
+        );
 
         $payPalOrderResponse = $this->payPalOrderProvider->getById($orderId);
-
-        if (!$payPalOrderResponse) {
-            throw new PsCheckoutException('Capture declined', PsCheckoutException::PAYPAL_PAYMENT_CAPTURE_DECLINED);
-        }
 
         if ($payPalOrderResponse->getPaymentSource()) {
             $payPalOrderEntity = $this->payPalOrderRepository->getOneBy(['id' => $orderId]);
@@ -127,21 +106,7 @@ class CapturePayPalOrderAction implements CapturePayPalOrderActionInterface
             }
         }
 
-        if ($payPalOrderResponse->getStatus() === PayPalCaptureStatus::COMPLETED) {
-            $this->orderCompletedEventHandler->handle($payPalOrderResponse);
-        }
-
-        if ($payPalOrderResponse->getCapture()['status'] === PayPalCaptureStatus::PENDING) {
-            $this->paymentPendingEventHandler->handle($payPalOrderResponse);
-        }
-
-        if ($payPalOrderResponse->getCapture()['status'] === PayPalCaptureStatus::COMPLETED) {
-            $this->paymentCompletedEventHandler->handle($payPalOrderResponse);
-        }
-
-        if ($payPalOrderResponse->getCapture()['status'] === PayPalCaptureStatus::DECLINED || $payPalOrderResponse->getCapture()['status'] === PayPalCaptureStatus::FAILED) {
-            $this->paymentDeniedEventHandler->handle($payPalOrderResponse);
-        }
+        $this->dispatchCaptureResultAction->execute($payPalOrderResponse);
 
         if (
             PayPalCaptureStatus::DECLINED === $payPalOrderResponse->getCapture()['status']
