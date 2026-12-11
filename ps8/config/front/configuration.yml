@@ -131,6 +131,6 @@ services:
       - '@PsCheckout\Core\Util\CountryResolver'
       - '@PsCheckout\Infrastructure\Repository\PayPalCustomerRepository'
       - '@PsCheckout\Core\PayPal\OAuth\OAuthService'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
       - '@PsCheckout\Core\Settings\Configuration\PayPalPayLaterConfiguration'
       - '@PsCheckout\Core\Settings\Configuration\PayPalExpressCheckoutConfiguration'

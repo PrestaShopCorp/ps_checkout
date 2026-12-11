@@ -97,7 +97,7 @@ class Ps_CheckoutPaymentModuleFrontController extends AbstractFrontController
         /** @var Tools $tools */
         $tools = $this->module->getService(Tools::class);
         /** @var LoggerInterface $logger */
-        $logger = $this->module->getService(LoggerInterface::class);
+        $logger = $this->module->getService('ps_checkout.logger');
 
         $orderId = $tools->getValue('orderID');
         if (!$orderId) {
@@ -202,7 +202,7 @@ class Ps_CheckoutPaymentModuleFrontController extends AbstractFrontController
         PayPalOrder $payPalOrder
     ) {
         /** @var LoggerInterface $logger */
-        $logger = $this->module->getService(LoggerInterface::class);
+        $logger = $this->module->getService('ps_checkout.logger');
 
         /** @var CapturePayPalOrderAction $capturePayPalOrderAction */
         $capturePayPalOrderAction = $this->module->getService(CapturePayPalOrderAction::class);
@@ -260,7 +260,7 @@ class Ps_CheckoutPaymentModuleFrontController extends AbstractFrontController
         $payPalConfiguration = $this->module->getService(PayPalConfiguration::class);
 
         /** @var LoggerInterface $logger */
-        $logger = $this->module->getService(LoggerInterface::class);
+        $logger = $this->module->getService('ps_checkout.logger');
 
         switch ($card3DSecure->getAuthorizationDecision($payPalOrderResponse)) {
             case Card3DSecureConfiguration::DECISION_REJECT:
@@ -366,7 +366,7 @@ class Ps_CheckoutPaymentModuleFrontController extends AbstractFrontController
             );
 
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->info('Redirecting to 3DS verification: ' . $redirectUrl);
 
             $tools->redirect($redirectUrl);
@@ -375,7 +375,7 @@ class Ps_CheckoutPaymentModuleFrontController extends AbstractFrontController
         }
 
         /** @var LoggerInterface $logger */
-        $logger = $this->module->getService(LoggerInterface::class);
+        $logger = $this->module->getService('ps_checkout.logger');
         $logger->warning(
             'PayPal order not captured: 3D Secure must be retried but PayPal returned no payer-action link',
             $this->get3DSecureLogContext($payPalOrderResponse)
@@ -419,7 +419,7 @@ class Ps_CheckoutPaymentModuleFrontController extends AbstractFrontController
             );
 
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->info('Redirecting to order confirmation: ' . $orderConfirmationUrl);
 
             $tools->redirect($orderConfirmationUrl);

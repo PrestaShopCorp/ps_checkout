@@ -12,7 +12,7 @@ services:
   PsCheckout\Core\Order\Validator\OrderAuthorizationValidator:
     class: PsCheckout\Core\Order\Validator\OrderAuthorizationValidator
     arguments:
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
       - '@PsCheckout\Infrastructure\Adapter\Customer'
       - '@PsCheckout\Infrastructure\Adapter\Cart'
       - '@PsCheckout\Infrastructure\Adapter\Configuration'
@@ -29,7 +29,7 @@ services:
     arguments:
       - '@PsCheckout\Infrastructure\Repository\PayPalOrderRepository'
       - '@PsCheckout\Core\Order\Validator\CartOwnershipValidator'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   PsCheckout\Core\Order\Validator\CheckoutValidator:
     class: PsCheckout\Core\Order\Validator\CheckoutValidator
@@ -45,7 +45,7 @@ services:
       - '@PsCheckout\Infrastructure\Repository\PayPalOrderRepository'
       - '@PsCheckout\Infrastructure\Repository\PayPalOrderCaptureRepository'
       - '@PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProvider'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   PsCheckout\Core\Order\Validator\OrderAmountValidator:
     class: PsCheckout\Core\Order\Validator\OrderAmountValidator

@@ -67,5 +67,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - The six `ps_checkout*Enabled` front-office flags for these buttons are now `false`, and the `buttons` SDK component is no longer loaded for them on the cart and product pages
   - Display and server check now use the same rule: `PayPalExpressCheckoutConfiguration::isButtonEnabled()`
   - Payment methods on the payment step are not affected
+- PrestaShop 8: do not replace the shop's `Psr\Log\LoggerInterface` service
+  - The module config is merged into the PrestaShop containers, so its `Psr\Log\LoggerInterface` and `Monolog\Handler\HandlerInterface` services replaced the shop ones: any service that gets the interface by id or autowiring received the module logger and wrote into the module log file
+  - The module logger is now the `ps_checkout.logger` service (handler: `ps_checkout.logger.handler`)
+  - The ps_accounts installer, the `PsAccounts` facade and the cache directory provider are now the `ps_checkout.ps_accounts.installer`, `ps_checkout.ps_accounts.facade` and `ps_checkout.cache_directory_provider` services, so the module no longer defines a service under a vendor class id
+  - Breaking: `getService(LoggerInterface::class)`, `getService(PsAccounts::class)` and `getService(CacheDirectoryProvider::class)` no longer resolve on the module container; use the new service ids
 - Integration tests: create a fresh `test_prestashop` database automatically before each run (`make create-test-db`)
 - Integration tests: add `stderr="true"` to `phpunit-integration.xml` to prevent "headers already sent" errors caused by PHPUnit output conflicting with PHP session start

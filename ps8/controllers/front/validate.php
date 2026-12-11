@@ -92,7 +92,7 @@ class Ps_CheckoutValidateModuleFrontController extends AbstractFrontController
 
             if (!$cartOwnershipValidator->isOwnedByCurrentCustomer($payPalOrder->getIdCart())) {
                 /** @var LoggerInterface $logger */
-                $logger = $this->module->getService(LoggerInterface::class);
+                $logger = $this->module->getService('ps_checkout.logger');
                 $logger->warning('PayPal Order does not belong to the current customer: ' . $payPalOrder->getId());
 
                 $this->exitWithPayPalOrderNotFoundResponse();
