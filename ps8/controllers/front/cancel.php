@@ -39,7 +39,7 @@ class Ps_CheckoutCancelModuleFrontController extends AbstractFrontController
     public function postProcess()
     {
         /** @var LoggerInterface $logger */
-        $logger = $this->module->getService(LoggerInterface::class);
+        $logger = $this->module->getService('ps_checkout.logger');
         try {
             if (!Validate::isLoadedObject($this->context->cart)) {
                 $this->exitWithResponse([

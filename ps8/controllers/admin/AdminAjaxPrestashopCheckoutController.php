@@ -227,7 +227,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
             ]);
         } catch (Exception $exception) {
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->error('Failed to get or refresh token: ' . $exception->getMessage(), ['exception' => $exception]);
 
             $this->exitWithResponse([
@@ -256,7 +256,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
             $status = $webhookSecretTokenService->upsertToken($token);
         } catch (Exception $exception) {
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->error('Failed to upsert secret token: ' . $exception->getMessage(), ['exception' => $exception]);
 
             $status = false;
@@ -340,7 +340,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
             $mappedOrderStates = $orderStateMapper->getMappedOrderStates();
         } catch (OrderStateException $exception) {
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->error('Failed to get mapped order states: ' . $exception->getMessage(), ['exception' => $exception]);
 
             if ($exception->getCode() === OrderStateException::INVALID_MAPPING) {
@@ -377,7 +377,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
             ]);
         } catch (Exception $exception) {
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->error('Failed to save batch configuration: ' . $exception->getMessage(), ['exception' => $exception]);
 
             $this->exitWithResponse([
@@ -551,7 +551,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
             ]);
         } catch (Exception $exception) {
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->error('Failed to read log file: ' . $exception->getMessage(), ['exception' => $exception]);
 
             $this->exitWithResponse([
@@ -663,7 +663,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
                     $payPalOrder = $payPalOrderRepository->getOneByCartId($order->id_cart);
                 }
             } catch (Exception $e) {
-                $logger = $this->module->getService(LoggerInterface::class);
+                $logger = $this->module->getService('ps_checkout.logger');
                 $logger->error(
                     'Attempted to migrate order to V5 database structure. Encountered error: ' . $e->getMessage(),
                     [
@@ -704,7 +704,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
             $paypalOrderResponse = $paypalOrderProvider->getById($payPalOrder->getId());
         } catch (Exception $exception) {
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->error('Failed to fetch PayPal order: ' . $exception->getMessage(), ['exception' => $exception]);
 
             http_response_code(500);
@@ -778,7 +778,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
             $refundPayPalOrderAction->execute($payPalRefund);
         } catch (Exception $exception) {
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->error('Failed to refund PayPal order: ' . $exception->getMessage(), ['exception' => $exception]);
 
             /** @var RefundExceptionHandler $refundExceptionHandler */
@@ -845,7 +845,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
                     $payPalOrder = $payPalOrderRepository->getOneByCartId($order->id_cart);
                 }
             } catch (Exception $e) {
-                $logger = $this->module->getService(LoggerInterface::class);
+                $logger = $this->module->getService('ps_checkout.logger');
                 $logger->error(
                     'Attempted to migrate order to V5 database structure. Encountered error: ' . $e->getMessage(),
                     [
@@ -886,7 +886,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
             $paypalOrderResponse = $paypalOrderProvider->getById($payPalOrder->getId());
         } catch (Exception $exception) {
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->error('Failed to fetch PayPal order: ' . $exception->getMessage(), ['exception' => $exception]);
 
             $this->exitWithResponse([
@@ -989,7 +989,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
             $applePayInstaller->setup();
         } catch (ApplePayInstallerException $e) {
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->error('Failed to setup Apple Pay: ' . $e->getMessage(), ['exception' => $e]);
 
             $this->exitWithResponse([
@@ -1098,7 +1098,7 @@ class AdminAjaxPrestashopCheckoutController extends AbstractAdminController
             $paypalOrderResponse = $paypalOrderProvider->getById($payPalOrderId);
         } catch (Exception $exception) {
             /** @var LoggerInterface $logger */
-            $logger = $this->module->getService(LoggerInterface::class);
+            $logger = $this->module->getService('ps_checkout.logger');
             $logger->error('Failed to refresh PayPal order data: ' . $exception->getMessage(), ['exception' => $exception]);
 
             $this->exitWithResponse([

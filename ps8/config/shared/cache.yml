@@ -2,7 +2,7 @@ services:
   _defaults:
     public: true
 
-  PrestaShop\ModuleLibCacheDirectoryProvider\Cache\CacheDirectoryProvider:
+  ps_checkout.cache_directory_provider:
     class: 'PrestaShop\ModuleLibCacheDirectoryProvider\Cache\CacheDirectoryProvider'
     public: true
     arguments:
@@ -18,7 +18,7 @@ services:
     arguments:
       - "paypal-orders"
       - 3600
-      - '@=service("PrestaShop\\ModuleLibCacheDirectoryProvider\\Cache\\CacheDirectoryProvider").getPath()'
+      - '@=service("ps_checkout.cache_directory_provider").getPath()'
 
   PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache:
     class: PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache
@@ -37,7 +37,7 @@ services:
     arguments:
       - "shipping-tracking"
       - 3600
-      - '@=service("PrestaShop\\ModuleLibCacheDirectoryProvider\\Cache\\CacheDirectoryProvider").getPath()'
+      - '@=service("ps_checkout.cache_directory_provider").getPath()'
 
   PsCheckout\Core\PayPal\ShippingTracking\Cache\ShippingTrackingCache:
     class: PsCheckout\Core\PayPal\ShippingTracking\Cache\ShippingTrackingCache

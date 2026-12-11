@@ -87,7 +87,7 @@ services:
   PsCheckout\Core\PayPal\ShippingTracking\Builder\Node\TrackingItemsNodeBuilder:
     class: PsCheckout\Core\PayPal\ShippingTracking\Builder\Node\TrackingItemsNodeBuilder
     arguments:
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   PsCheckout\Core\PayPal\ShippingTracking\Builder\Node\TrackingCarrierModuleNodeBuilder:
     class: PsCheckout\Core\PayPal\ShippingTracking\Builder\Node\TrackingCarrierModuleNodeBuilder
@@ -103,19 +103,19 @@ services:
     class: PsCheckout\Core\PayPal\ShippingTracking\Service\TrackingApiService
     arguments:
       - '@PsCheckout\Api\Http\OrderShipmentTrackingHttpClient'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   PsCheckout\Core\PayPal\ShippingTracking\Service\TrackingDatabaseHandler:
     class: PsCheckout\Core\PayPal\ShippingTracking\Service\TrackingDatabaseHandler
     arguments:
       - '@PsCheckout\Infrastructure\Repository\ShippingTrackingRepository'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   PsCheckout\Core\PayPal\ShippingTracking\Action\AddTrackingAction:
     class: PsCheckout\Core\PayPal\ShippingTracking\Action\AddTrackingAction
     arguments:
       - '@PsCheckout\Core\PayPal\ShippingTracking\Processor\ShipmentProcessor'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   PsCheckout\Core\PayPal\ShippingTracking\Processor\ShipmentProcessor:
     class: PsCheckout\Core\PayPal\ShippingTracking\Processor\ShipmentProcessor
@@ -123,7 +123,7 @@ services:
       - '@PsCheckout\Core\PayPal\ShippingTracking\Validator\OrderTrackerValidator'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Builder\TrackingPayloadBuilder'
       - '@PsCheckout\Infrastructure\Repository\ShippingTrackingRepository'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Cache\ShippingTrackingCache'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Service\TrackingApiService'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Service\TrackingDatabaseHandler'
@@ -137,7 +137,7 @@ services:
       - '@PsCheckout\Core\PayPal\ShippingTracking\Validator\OrderTrackerValidator'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Builder\TrackingPayloadBuilder'
       - '@PsCheckout\Infrastructure\Repository\ShippingTrackingRepository'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Cache\ShippingTrackingCache'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Service\TrackingApiService'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Service\TrackingDatabaseHandler'
@@ -151,7 +151,7 @@ services:
       - '@PsCheckout\Core\PayPal\ShippingTracking\Validator\OrderTrackerValidator'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Builder\TrackingPayloadBuilder'
       - '@PsCheckout\Infrastructure\Repository\ShippingTrackingRepository'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Cache\ShippingTrackingCache'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Service\TrackingApiService'
       - '@PsCheckout\Core\PayPal\ShippingTracking\Service\TrackingDatabaseHandler'
@@ -164,19 +164,19 @@ services:
     class: PsCheckout\Core\PayPal\ShippingTracking\Action\AddTrackingAction
     arguments:
       - '@PsCheckout\Core\PayPal\ShippingTracking\Processor\ShipmentProcessorInterface'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   # External Shipping Tracking Action
   PsCheckout\Core\PayPal\ShippingTracking\Action\ProcessExternalShipmentAction:
     class: PsCheckout\Core\PayPal\ShippingTracking\Action\ProcessExternalShipmentAction
     arguments:
       - '@PsCheckout\Core\PayPal\ShippingTracking\Processor\ExternalShipmentProcessor'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
 
   PsCheckout\Core\PayPal\Payment\Authorization\Action\ReauthorizeAuthorizationAction:
     class: PsCheckout\Core\PayPal\Payment\Authorization\Action\ReauthorizeAuthorizationAction
     arguments:
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
       - '@PsCheckout\Api\Http\PaymentHttpClient'
       - '@PsCheckout\Infrastructure\Repository\PayPalOrderAuthorizationRepository'
       - '@PsCheckout\Core\OrderState\Action\SetPendingOrderStateAction'
@@ -185,14 +185,14 @@ services:
   PsCheckout\Core\PayPal\Payment\Authorization\Action\CaptureAuthorizationAction:
     class: PsCheckout\Core\PayPal\Payment\Authorization\Action\CaptureAuthorizationAction
     arguments:
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
       - '@PsCheckout\Api\Http\PaymentHttpClient'
       - '@PsCheckout\Infrastructure\Repository\PayPalOrderAuthorizationRepository'
 
   PsCheckout\Core\PayPal\Payment\Authorization\Action\VoidAuthorizationAction:
     class: PsCheckout\Core\PayPal\Payment\Authorization\Action\VoidAuthorizationAction
     arguments:
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
       - '@PsCheckout\Api\Http\PaymentHttpClient'
       - '@PsCheckout\Infrastructure\Repository\PayPalOrderAuthorizationRepository'
 
@@ -205,4 +205,4 @@ services:
           '@PsCheckout\Core\PayPal\Payment\Authorization\Action\ReauthorizeAuthorizationAction',
         ]
       - '@PsCheckout\Core\PayPal\Order\Provider\PayPalOrderProvider'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
