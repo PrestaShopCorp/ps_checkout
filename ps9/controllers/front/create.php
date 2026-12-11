@@ -33,7 +33,6 @@ use PsCheckout\Infrastructure\Controller\AbstractFrontController;
 use PsCheckout\Infrastructure\Repository\PayPalOrderRepository;
 use PsCheckout\Module\Presentation\Translator;
 use PsCheckout\Utility\Common\InputStreamUtility;
-use Psr\Log\LoggerInterface;
 
 /**
  * This controller receives ajax call to create a PayPal Order
@@ -188,7 +187,7 @@ class Ps_CheckoutCreateModuleFrontController extends AbstractFrontController
             $exceptionToHandle = ($previous instanceof PayPalException) ? $previous : $exception;
             $this->exitWithResponse($exceptionHandler->handleOrderCreateException($exceptionToHandle, $fundingSource));
         } catch (Throwable $exception) {
-            $this->module->getService(LoggerInterface::class)->error(
+            $this->module->getService('ps_checkout.logger')->error(
                 'CreateController - Throwable',
                 ['exception' => $exception]
             );
