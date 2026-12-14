@@ -69,3 +69,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Payment methods on the payment step are not affected
 - Integration tests: create a fresh `test_prestashop` database automatically before each run (`make create-test-db`)
 - Integration tests: add `stderr="true"` to `phpunit-integration.xml` to prevent "headers already sent" errors caused by PHPUnit output conflicting with PHP session start
+- **XO-3255** — A back-office partial refund is no longer blocked by shipping tracking when the order contains a deleted product
+  - Every partial refund updates the order carrier, which rebuilds the PayPal shipping tracking. A product deleted from the catalog (or an order line not linked to a product) made the tracking payload builder throw a `TypeError`, so the refund was aborted before the credit slip was created
+  - Tracking items of a product that cannot be loaded are now sent without `url` and `image_url` (based on community PR #1585)
+  - The tracking hooks (`actionObjectOrderCarrierUpdateAfter`, `actionGetOrderShipments`), `AddTrackingAction` and `ShipmentProcessor` now catch every `\Throwable`, so a tracking failure is logged (and saved as `PROCESSING_FAILED`) and never stops the back-office action

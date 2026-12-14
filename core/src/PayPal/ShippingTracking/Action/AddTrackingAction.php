@@ -75,7 +75,7 @@ class AddTrackingAction implements AddTrackingActionInterface
                 'carrier_id' => $carrier->id,
                 'exception' => $exception,
             ]);
-        } catch (\Exception $exception) {
+        } catch (\Throwable $exception) {
             // Log unexpected errors
             $this->logger->error('Unexpected shipping tracking error: ' . $exception->getMessage(), [
                 'order_id' => $order->id,

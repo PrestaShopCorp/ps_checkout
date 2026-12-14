@@ -207,7 +207,7 @@ class ShipmentProcessor implements ShipmentProcessorInterface
 
             // Re-throw to ensure tracking fails
             throw $e;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // Handle other errors (API failures, etc.)
             $this->logger->error('Tracking processing failed for order ' . $orderCarrier->id_order . ': ' . $e->getMessage());
 
