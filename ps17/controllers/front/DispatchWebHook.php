@@ -55,7 +55,7 @@ class ps_checkoutDispatchWebHookModuleFrontController extends AbstractFrontContr
         }
 
         /** @var LoggerInterface $logger */
-        $logger = $this->module->getService(LoggerInterface::class);
+        $logger = $this->module->getService('ps_checkout.logger');
 
         $logger->info('Webhook dispatch initiated');
 

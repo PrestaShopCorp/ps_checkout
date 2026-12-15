@@ -18,7 +18,7 @@ services:
     class: PsCheckout\Core\Order\Exception\Handler\OrderCreationExceptionHandler
     arguments:
       - '@PsCheckout\Module\Presentation\Translator'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
       - '@PsCheckout\Infrastructure\Action\CustomerNotifyAction'
       - '@PsCheckout\Infrastructure\Adapter\Configuration'
 
@@ -26,4 +26,4 @@ services:
     class: PsCheckout\Core\PayPal\Refund\Exception\Handler\RefundExceptionHandler
     arguments:
       - '@PsCheckout\Module\Presentation\Translator'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'

@@ -17,7 +17,7 @@ services:
     arguments:
       - '@PsCheckout\Core\PayPal\Order\Cache\PayPalOrderCache'
       - '@PsCheckout\Api\Http\OrderHttpClient'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'
       - '@PsCheckout\Infrastructure\Repository\PayPalOrderRepository'
 
   PsCheckout\Core\PayPal\Refund\Provider\PayPalRefundOrderProvider:
