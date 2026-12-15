@@ -78,4 +78,4 @@ services:
         'order states': '@ps_checkout.repair.order_state_installer'
         'compatibility rules': '@PsCheckout\Infrastructure\Bootstrap\Install\CompatibilityRulesInstaller'
       - '@PsCheckout\Infrastructure\Adapter\ShopContext'
-      - '@Psr\Log\LoggerInterface'
+      - '@ps_checkout.logger'

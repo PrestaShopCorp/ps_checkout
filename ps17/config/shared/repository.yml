@@ -15,7 +15,7 @@ services:
   PsCheckout\Infrastructure\Repository\PsAccountRepository:
     class: PsCheckout\Infrastructure\Repository\PsAccountRepository
     arguments:
-      - '@PrestaShop\PsAccountsInstaller\Installer\Facade\PsAccounts'
+      - '@ps_checkout.ps_accounts.facade'
 
   PsCheckout\Infrastructure\Repository\FundingSourceRepository:
     class: PsCheckout\Infrastructure\Repository\FundingSourceRepository
