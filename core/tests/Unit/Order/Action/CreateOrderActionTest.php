@@ -27,7 +27,7 @@ use PsCheckout\Core\Order\Action\ValidateOrderActionInterface;
 use PsCheckout\Core\Order\Validator\CheckoutValidatorInterface;
 use PsCheckout\Core\PayPal\Order\Repository\PayPalOrderMatrixRepositoryInterface;
 use PsCheckout\Infrastructure\Adapter\ContextInterface;
-use PsCheckout\Infrastructure\Repository\OrderRepositoryInterface;
+use PsCheckout\Infrastructure\Repository\OrderRepository;
 
 class CreateOrderActionTest extends TestCase
 {
@@ -50,7 +50,7 @@ class CreateOrderActionTest extends TestCase
         $this->context = $this->createMock(ContextInterface::class);
         $this->createValidateOrderDataAction = $this->createMock(CreateValidateOrderDataActionInterface::class);
         $this->validateOrderAction = $this->createMock(ValidateOrderActionInterface::class);
-        $this->orderRepository = $this->createMock(OrderRepositoryInterface::class);
+        $this->orderRepository = $this->createMock(OrderRepository::class);
         $this->orderMatrixRepository = $this->createMock(PayPalOrderMatrixRepositoryInterface::class);
         $this->checkoutValidator = $this->createMock(CheckoutValidatorInterface::class);
 
@@ -62,6 +62,31 @@ class CreateOrderActionTest extends TestCase
             $this->orderMatrixRepository,
             $this->checkoutValidator
         );
+    }
+
+    public function testExecuteMapsEachOrderToThePayPalOrder(): void
+    {
+        $request = $this->createMock(PayPalOrderResponse::class);
+        $request->method('getId')->willReturn('PAYPAL-ORDER-123');
+
+        $cart = $this->createMock(\Cart::class);
+        $cart->id = 42;
+        $this->context->method('getCart')->willReturn($cart);
+        $this->orderRepository->expects($this->once())
+            ->method('getAllBy')
+            ->with(['id_cart' => 42])
+            ->willReturn([(object) ['id' => '101'], (object) ['id' => '102']]);
+
+        $mappings = [];
+        $this->orderMatrixRepository->expects($this->exactly(2))
+            ->method('upsert')
+            ->willReturnCallback(function ($payPalOrderId, $orderId) use (&$mappings) {
+                $mappings[] = [$payPalOrderId, $orderId];
+            });
+
+        $this->action->execute($request);
+
+        $this->assertSame([['PAYPAL-ORDER-123', 101], ['PAYPAL-ORDER-123', 102]], $mappings);
     }
 
     public function testExecuteThrowsWhenOrderAlreadyExistsForCart(): void

@@ -98,7 +98,7 @@ class CreateOrderAction implements CreateOrderActionInterface
             $orders = $this->orderRepository->getAllBy(['id_cart' => $this->context->getCart()->id]);
 
             foreach ($orders as $order) {
-                $this->orderMatrixRepository->upsert((int) $order->id, (int) $this->context->getCart()->id);
+                $this->orderMatrixRepository->upsert($payPalOrder->getId(), (int) $order->id);
             }
         } catch (PsCheckoutException $exception) {
             throw $exception;
