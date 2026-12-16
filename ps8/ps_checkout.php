@@ -1097,7 +1097,8 @@ class Ps_Checkout extends PaymentModule
 
                 // Process external shipment data (stop on error as requested)
                 $processExternalShipmentAction->execute($order, $shipment);
-            } catch (\Exception $exception) {
+            } catch (\Throwable $exception) {
+                // \Throwable, not \Exception: a tracking failure must not abort the caller's action
                 /** @var LoggerInterface $logger */
                 $logger = $this->getService(LoggerInterface::class);
                 $logger->error('Failed to process external shipment data', [
@@ -1350,7 +1351,9 @@ class Ps_Checkout extends PaymentModule
             /** @var AddTrackingAction $addTrackingAction */
             $addTrackingAction = $this->getService(AddTrackingAction::class);
             $addTrackingAction->execute($order, $carrier);
-        } catch (\Exception $exception) {
+        } catch (\Throwable $exception) {
+            // \Throwable, not \Exception: a tracking failure must not abort the back-office action
+            // that updated the order carrier (e.g. a partial refund)
             /** @var LoggerInterface $logger */
             $logger = $this->getService(LoggerInterface::class);
             $logger->error('Failed to process tracking number update', [

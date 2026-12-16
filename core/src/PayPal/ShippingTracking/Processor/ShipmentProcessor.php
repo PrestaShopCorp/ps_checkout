@@ -207,7 +207,7 @@ class ShipmentProcessor implements ShipmentProcessorInterface
 
             // Re-throw to ensure tracking fails
             throw $e;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // Handle other errors (API failures, etc.)
             $this->logger->error('Tracking processing failed for order ' . $orderCarrier->id_order . ': ' . $e->getMessage());
 
@@ -232,10 +232,15 @@ class ShipmentProcessor implements ShipmentProcessorInterface
             $invoiceProducts = $orderInvoice->getProducts();
 
             foreach ($invoiceProducts as $product) {
+                /** @var array<string, mixed> $product a row of order_detail LEFT JOIN product */
                 $products[] = [
                     'id_product' => (int) $product['id_product'],
                     'id_product_attribute' => (int) ($product['product_attribute_id'] ?? 0),
-                    'reference' => $product['reference'] ?? '',
+                    // XO-3255: getProducts() LEFT JOINs the product table, so `reference` is NULL once the product
+                    // is deleted (or for a line not linked to a product). The order line keeps the reference that
+                    // was bought, which is the sku sent at order creation: without it the item has no sku and the
+                    // tracking API answers 422.
+                    'reference' => !empty($product['product_reference']) ? $product['product_reference'] : ($product['reference'] ?? ''),
                     'quantity' => (int) $product['product_quantity'],
                     'name' => $product['product_name'] ?? '',
                 ];
