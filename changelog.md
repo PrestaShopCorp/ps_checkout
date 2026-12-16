@@ -72,4 +72,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **XO-3255** — A back-office partial refund is no longer blocked by shipping tracking when the order contains a deleted product
   - Every partial refund updates the order carrier, which rebuilds the PayPal shipping tracking. A product deleted from the catalog (or an order line not linked to a product) made the tracking payload builder throw a `TypeError`, so the refund was aborted before the credit slip was created
   - Tracking items of a product that cannot be loaded are now sent without `url` and `image_url` (based on community PR #1585)
+  - Their `sku` is taken from the order line (`product_reference`, the reference sent when the PayPal order was created): the catalog reference is empty once the product is deleted, and an item without `sku` made the tracking API answer 422
   - The tracking hooks (`actionObjectOrderCarrierUpdateAfter`, `actionGetOrderShipments`), `AddTrackingAction` and `ShipmentProcessor` now catch every `\Throwable`, so a tracking failure is logged (and saved as `PROCESSING_FAILED`) and never stops the back-office action

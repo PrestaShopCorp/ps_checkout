@@ -235,7 +235,11 @@ class ShipmentProcessor implements ShipmentProcessorInterface
                 $products[] = [
                     'id_product' => (int) $product['id_product'],
                     'id_product_attribute' => (int) ($product['product_attribute_id'] ?? 0),
-                    'reference' => $product['reference'] ?? '',
+                    // XO-3255: getProducts() LEFT JOINs the product table, so `reference` is NULL once the product
+                    // is deleted (or for a line not linked to a product). The order line keeps the reference that
+                    // was bought, which is the sku sent at order creation: without it the item has no sku and the
+                    // tracking API answers 422.
+                    'reference' => !empty($product['product_reference']) ? $product['product_reference'] : ($product['reference'] ?? ''),
                     'quantity' => (int) $product['product_quantity'],
                     'name' => $product['product_name'] ?? '',
                 ];
