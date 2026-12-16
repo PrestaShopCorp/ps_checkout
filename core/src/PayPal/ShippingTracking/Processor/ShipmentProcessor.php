@@ -232,6 +232,7 @@ class ShipmentProcessor implements ShipmentProcessorInterface
             $invoiceProducts = $orderInvoice->getProducts();
 
             foreach ($invoiceProducts as $product) {
+                /** @var array<string, mixed> $product a row of order_detail LEFT JOIN product */
                 $products[] = [
                     'id_product' => (int) $product['id_product'],
                     'id_product_attribute' => (int) ($product['product_attribute_id'] ?? 0),

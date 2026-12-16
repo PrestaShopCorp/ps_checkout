@@ -187,15 +187,13 @@ class ShipmentProcessorTest extends BaseTestCase
 
         $processor->process($orderCarrier);
 
-        $this->assertIsArray($products);
+        // id_product comes from the LEFT JOINed product table, so it is 0 for both lines.
         $this->assertSame(
             [
-                ['A deleted product', 'REF-DELETED', 2],
-                ['B line without product', 'REF-NO-PRODUCT', 1],
+                ['id_product' => 0, 'id_product_attribute' => 0, 'reference' => 'REF-DELETED', 'quantity' => 2, 'name' => 'A deleted product'],
+                ['id_product' => 0, 'id_product_attribute' => 0, 'reference' => 'REF-NO-PRODUCT', 'quantity' => 1, 'name' => 'B line without product'],
             ],
-            array_map(function (array $product) {
-                return [$product['name'], $product['reference'], $product['quantity']];
-            }, $products)
+            $products
         );
     }
 }
