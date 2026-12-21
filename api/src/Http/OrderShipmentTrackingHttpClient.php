@@ -29,6 +29,8 @@ use Psr\Http\Message\ResponseInterface;
 
 class OrderShipmentTrackingHttpClient extends PsrHttpClientAdapter implements OrderShipmentTrackingHttpClientInterface
 {
+    const MAX_FREE_TEXT_MESSAGE_LENGTH = 500;
+
     public function __construct(HttpClientConfigurationBuilderInterface $configurationBuilder)
     {
         parent::__construct($configurationBuilder->build());
@@ -101,6 +103,26 @@ class OrderShipmentTrackingHttpClient extends PsrHttpClientAdapter implements Or
             return $body['name'];
         }
 
+        // Tracking API rejections are plain sentences ({"statusCode": 422, "message": "Address mismatch ..."}),
+        // or a list of sentences for request validation errors: keep them, so the reason reaches the logs.
+        if (isset($body['message'])) {
+            return $this->sanitizeFreeTextMessage($body['message']);
+        }
+
         return '';
+    }
+
+    /**
+     * @param mixed $message
+     *
+     * @return string
+     */
+    private function sanitizeFreeTextMessage($message): string
+    {
+        $messages = is_array($message) ? $message : [$message];
+        $messages = array_filter($messages, 'is_string');
+        $text = trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', implode('; ', $messages)));
+
+        return mb_substr($text, 0, self::MAX_FREE_TEXT_MESSAGE_LENGTH);
     }
 }

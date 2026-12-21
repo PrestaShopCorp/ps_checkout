@@ -140,6 +140,94 @@ class OrderShipmentTrackingHttpClientTest extends TestCase
         $httpClient->sendRequest(new Request('POST', 'trackers'));
     }
 
+    public function testItKeepsTrackingApiFreeTextMessage(): void
+    {
+        $psrClient = $this->createMock(ClientInterface::class);
+        $psrClient->expects($this->once())
+            ->method('sendRequest')
+            ->willReturn($this->createErrorResponse([
+                'statusCode' => 422,
+                'message' => "Address mismatch for property 'admin_area_2' in order 5O190127TN364715T",
+            ]));
+
+        $httpClient = $this->createClient($psrClient);
+
+        try {
+            $httpClient->sendRequest(new Request('POST', 'trackers'));
+            $this->fail('A PayPalException was expected.');
+        } catch (PayPalException $exception) {
+            $this->assertSame(PayPalException::UNKNOWN, $exception->getCode());
+            $this->assertSame("Address mismatch for property 'admin_area_2' in order 5O190127TN364715T", $exception->getMessage());
+            $this->assertInstanceOf(HttpException::class, $exception->getPrevious());
+        }
+    }
+
+    public function testItJoinsTrackingApiValidationMessages(): void
+    {
+        $psrClient = $this->createMock(ClientInterface::class);
+        $psrClient->expects($this->once())
+            ->method('sendRequest')
+            ->willReturn($this->createErrorResponse([
+                'statusCode' => 422,
+                'message' => [
+                    'items.0.sku should not be empty',
+                    'tracking_number must be shorter than or equal to 64 characters',
+                ],
+            ]));
+
+        $httpClient = $this->createClient($psrClient);
+
+        try {
+            $httpClient->sendRequest(new Request('POST', 'trackers'));
+            $this->fail('A PayPalException was expected.');
+        } catch (PayPalException $exception) {
+            $this->assertSame(
+                'items.0.sku should not be empty; tracking_number must be shorter than or equal to 64 characters',
+                $exception->getMessage()
+            );
+        }
+    }
+
+    public function testItSanitizesAndTruncatesFreeTextMessage(): void
+    {
+        $psrClient = $this->createMock(ClientInterface::class);
+        $psrClient->expects($this->once())
+            ->method('sendRequest')
+            ->willReturn($this->createErrorResponse([
+                'message' => "Invalid items:\n" . str_repeat('é', 600),
+            ]));
+
+        $httpClient = $this->createClient($psrClient);
+
+        try {
+            $httpClient->sendRequest(new Request('POST', 'trackers'));
+            $this->fail('A PayPalException was expected.');
+        } catch (PayPalException $exception) {
+            $this->assertStringStartsWith('Invalid items: é', $exception->getMessage());
+            $this->assertSame(OrderShipmentTrackingHttpClient::MAX_FREE_TEXT_MESSAGE_LENGTH, mb_strlen($exception->getMessage()));
+        }
+    }
+
+    public function testItStillPrefersPayPalNameOverFreeTextMessage(): void
+    {
+        $psrClient = $this->createMock(ClientInterface::class);
+        $psrClient->expects($this->once())
+            ->method('sendRequest')
+            ->willReturn($this->createErrorResponse([
+                'name' => 'UNPROCESSABLE_ENTITY',
+                'message' => 'The requested action could not be performed, semantically incorrect, or failed business validation.',
+            ]));
+
+        $httpClient = $this->createClient($psrClient);
+
+        try {
+            $httpClient->sendRequest(new Request('POST', 'trackers'));
+            $this->fail('A PayPalException was expected.');
+        } catch (PayPalException $exception) {
+            $this->assertSame('UNPROCESSABLE_ENTITY', $exception->getMessage());
+        }
+    }
+
     private function createClient(ClientInterface $psrClient): OrderShipmentTrackingHttpClient
     {
         $configurationBuilder = $this->createMock(HttpClientConfigurationBuilderInterface::class);
