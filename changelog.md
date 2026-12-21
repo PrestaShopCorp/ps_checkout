@@ -67,5 +67,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - The six `ps_checkout*Enabled` front-office flags for these buttons are now `false`, and the `buttons` SDK component is no longer loaded for them on the cart and product pages
   - Display and server check now use the same rule: `PayPalExpressCheckoutConfiguration::isButtonEnabled()`
   - Payment methods on the payment step are not affected
+- **XO-3244** — Log why the Tracking API rejects a shipment tracking
+  - A rejected tracking was logged as a bare `Unprocessable Entity`: the reason sent back by the Tracking API (for example `Address mismatch for property 'admin_area_2' in order …`) was dropped
+  - The module log now keeps that reason. A list of validation messages is joined with `; `, and the text is cut at 500 characters
+  - PayPal error codes are still used first when the response carries one
 - Integration tests: create a fresh `test_prestashop` database automatically before each run (`make create-test-db`)
 - Integration tests: add `stderr="true"` to `phpunit-integration.xml` to prevent "headers already sent" errors caused by PHPUnit output conflicting with PHP session start
