@@ -183,7 +183,6 @@ class CreateOrderProcessor implements CreateOrderProcessorInterface
             $this->savePaymentTokenAction->execute($capturedOrderResponse);
         } catch (PayPalException $exception) {
             switch ($exception->getCode()) {
-                case PayPalException::ORDER_NOT_APPROVED:
                 case PayPalException::ORDER_REQUIRES_ASYNC_CAPTURE:
                     $this->createOrderAction->execute($payPalOrderResponse);
 

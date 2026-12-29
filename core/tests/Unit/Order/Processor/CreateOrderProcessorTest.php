@@ -198,7 +198,7 @@ class CreateOrderProcessorTest extends TestCase
         $this->processor->run($request);
     }
 
-    public function testSavePaymentTokenIsNotCalledOnOrderNotApprovedError(): void
+    public function testOrderIsNotCreatedWhenPayPalOrderIsNotApproved(): void
     {
         $payPalOrderResponse = new PayPalOrderResponse(
             'ORDER-123',
@@ -219,11 +219,13 @@ class CreateOrderProcessorTest extends TestCase
         $this->savePaymentTokenAction->expects($this->never())
             ->method('execute');
 
-        $this->createOrderAction->expects($this->once())
-            ->method('execute')
-            ->with($payPalOrderResponse);
+        $this->createOrderAction->expects($this->never())
+            ->method('execute');
 
         $request = new ValidateOrderRequest(['orderID' => 'ORDER-123'], 1);
+
+        $this->expectException(PayPalException::class);
+        $this->expectExceptionCode(PayPalException::ORDER_NOT_APPROVED);
 
         $this->processor->run($request);
     }
